@@ -17,7 +17,6 @@
   border-radius: var(--radius-round);
   opacity: 0;
   pointer-events: none;
-  mix-blend-mode: difference;
   transition:
     width var(--motion-fast) var(--ease-out),
     height var(--motion-fast) var(--ease-out),
@@ -74,64 +73,6 @@
   .button-primary,
   .button-outline,
   .hero-arrow { translate: none; }
-}
-
-/* ---------- Benefit hexagon (draws in with the active chapter) ---------- */
-.hex-emblem {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--size-hex-emblem);
-  height: var(--size-hex-emblem);
-  margin-bottom: var(--space-md);
-  color: var(--color-accent);
-}
-
-.hex-emblem__frame {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-}
-
-.hex-emblem polygon {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: var(--stroke-hex);
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset var(--motion-scene) var(--ease-out);
-}
-
-.hex-emblem .hex-emblem__inner {
-  opacity: var(--opacity-faint);
-  transition-delay: var(--motion-instant);
-}
-
-.hex-emblem__icon {
-  opacity: 0;
-  scale: var(--scale-shrink);
-  transition:
-    opacity var(--motion-fast) var(--ease-out) var(--motion-fast),
-    scale var(--motion-fast) var(--ease-out) var(--motion-fast);
-}
-
-.benefit.is-active .hex-emblem {
-  filter: drop-shadow(0 0 var(--space-xs) color-mix(in oklab, var(--color-accent) 55%, transparent));
-}
-
-.benefit.is-active .hex-emblem polygon {
-  stroke-dashoffset: 0;
-}
-
-.benefit.is-active .hex-emblem__icon {
-  opacity: 1;
-  scale: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hex-emblem polygon { stroke-dashoffset: 0; transition: none; }
-  .hex-emblem__icon { opacity: 1; scale: 1; transition: none; }
 }
 
 /* ---------- Limited edition countdown ---------- */
@@ -269,7 +210,6 @@
   border: var(--border-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-surface-panel);
-  backdrop-filter: blur(var(--blur-glass)) saturate(var(--saturate-glass));
   font-size: var(--font-size-sm);
   line-height: var(--line-height-body);
   animation: answer-in var(--motion-fast) var(--ease-out);
@@ -330,16 +270,6 @@ html[data-notice] body {
   padding: var(--layout-page-top) var(--space-2xl) var(--space-5xl);
 }
 
-.stores__hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-2xl);
-  margin-bottom: var(--space-4xl);
-}
-
-.stores__eyebrow,
-.stores-way__index,
 .store-card__city,
 .stores__chip-count {
   font-family: var(--font-family-mono);
@@ -348,160 +278,6 @@ html[data-notice] body {
   text-transform: uppercase;
 }
 
-.stores__eyebrow {
-  margin-bottom: var(--space-sm);
-  color: var(--color-accent);
-}
-
-.stores__title {
-  /* the giant face, but never wider than its column (GRIZZLY ran into the cans) */
-  font-size: min(var(--font-size-4xl), 7vw);
-  line-height: var(--line-height-giant);
-  margin-bottom: var(--space-md);
-}
-
-.stores__lead {
-  max-width: 26rem;
-  margin-bottom: var(--space-xl);
-  font-size: var(--font-size-xl);
-  color: var(--color-text-secondary);
-}
-
-.stores__status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-md);
-  border: var(--border-hairline) solid var(--color-line-subtle);
-  border-radius: var(--radius-round);
-  background: var(--color-surface-raised);
-  font-size: var(--font-size-md);
-}
-
-.stores__status-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: var(--radius-round);
-  background: var(--color-accent);
-  box-shadow: 0 0 0 0 var(--color-accent);
-  animation: stores-ping 2.4s var(--ease-out) infinite;
-}
-
-.stores__status.is-pending .stores__status-dot {
-  background: var(--color-text-muted);
-  animation: none;
-}
-
-@keyframes stores-ping {
-  70% { box-shadow: 0 0 0 0.6rem transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-
-/* Radar: rings and cross hairs drawn in CSS and a rotating conic sweep, both faded out at the rim; the cans stand
-   in front, sized from the radar's own width (container units), so they never spill out of it. */
-.stores__radar {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(100%, 30rem);
-  aspect-ratio: 1;
-  justify-self: center;
-  container-type: inline-size;
-}
-
-.stores__radar::before,
-.stores__sweep {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-round);
-  mask-image: radial-gradient(circle, var(--color-black) 52%, transparent 70%);
-}
-
-.stores__radar::before {
-  background:
-    linear-gradient(var(--color-line-subtle), var(--color-line-subtle)) center / 100% var(--border-hairline) no-repeat,
-    linear-gradient(var(--color-line-subtle), var(--color-line-subtle)) center / var(--border-hairline) 100% no-repeat,
-    repeating-radial-gradient(circle, transparent 0 calc(12.5% - 1px), color-mix(in oklab, var(--color-accent) 34%, transparent) calc(12.5% - 1px) 12.5%),
-    radial-gradient(circle, color-mix(in oklab, var(--color-accent) 24%, transparent) 0%, transparent 65%);
-}
-
-.stores__sweep {
-  background: conic-gradient(from 0deg, color-mix(in oklab, var(--color-accent) 50%, transparent), transparent 20%);
-  animation: stores-sweep 6s linear infinite;
-}
-
-@keyframes stores-sweep {
-  to { transform: rotate(1turn); }
-}
-
-.stores__cans {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  filter: drop-shadow(0 4cqi 5cqi rgb(0 0 0 / 0.55));
-}
-
-.stores__cans img {
-  width: auto;
-  height: 50cqi;
-}
-
-.stores__cans img:nth-child(2) {
-  z-index: 1;
-  height: 60cqi;
-  margin: 0 -5cqi;
-}
-
-.stores__section-title {
-  font-family: var(--font-family-display);
-  font-size: var(--font-size-3xl);
-  font-style: italic;
-  font-weight: 900;
-  line-height: 1;
-  text-transform: uppercase;
-  margin-bottom: var(--space-sm);
-}
-
-.stores__soon-text {
-  max-width: 34rem;
-  margin-bottom: var(--space-xl);
-  color: var(--color-text-muted);
-}
-
-.stores__ways {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-md);
-}
-
-.stores-way {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: var(--space-sm);
-  padding: var(--space-xl);
-  border: var(--border-hairline) solid var(--color-line-subtle);
-  border-radius: var(--radius-md);
-  background: linear-gradient(160deg, color-mix(in oklab, var(--color-accent) 14%, transparent), transparent 55%), var(--color-surface-raised);
-}
-
-.stores-way__index {
-  color: var(--color-accent);
-}
-
-.stores-way__title {
-  font-size: var(--font-size-2xl);
-  font-weight: var(--font-weight-medium);
-}
-
-.stores-way__text {
-  margin-bottom: var(--space-sm);
-  color: var(--color-text-muted);
-}
-
-.stores-way__link,
 .store-card__directions {
   display: inline-flex;
   align-items: center;
@@ -511,7 +287,6 @@ html[data-notice] body {
   text-transform: uppercase;
 }
 
-.stores-way__link svg,
 .store-card__directions svg {
   width: 0.75rem;
   height: 0.75rem;
@@ -521,7 +296,6 @@ html[data-notice] body {
   transition: transform var(--motion-fast) var(--ease-out);
 }
 
-.stores-way__link:hover svg,
 .store-card__directions:hover svg {
   transform: translateX(var(--space-3xs));
 }
@@ -645,49 +419,6 @@ html[data-notice] body {
   .stores {
     padding: calc(var(--layout-page-top) * 0.6) var(--space-md) var(--space-4xl);
   }
-
-  .stores__hero {
-    grid-template-columns: 1fr;
-    gap: var(--space-lg);
-    margin-bottom: var(--space-2xl);
-  }
-
-  .stores__radar {
-    order: -1;
-    width: min(100%, 20rem);
-  }
-
-  .stores__title {
-    font-size: var(--font-size-menu);
-  }
-
-  .stores__lead {
-    font-size: var(--font-size-lg);
-    margin-bottom: var(--space-md);
-  }
-
-  .stores__section-title {
-    font-size: var(--font-size-2xl);
-  }
-
-  .stores__ways {
-    grid-template-columns: 1fr;
-  }
-
-  .stores-way {
-    padding: var(--space-lg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stores__sweep,
-  .stores__status-dot {
-    animation: none;
-  }
-
-  .stores__sweep {
-    transform: rotate(-40deg);
-  }
 }
 
 /* The magnet returns smoothly; the label stays above the sheen. */
@@ -728,55 +459,9 @@ body:has(.loader) .cursor-ring {
   white-space: nowrap;
 }
 
-/* Short viewports: the menu scrolls inside itself instead of running off-screen. */
-.site-menu {
-  max-height: calc(100svh - var(--layout-chrome-top) - var(--space-md));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 /* FAQ title stays inside the first screen on short laptops. */
 @media (max-height: 820px) and (min-width: 768px) {
   .faq__title {
     font-size: var(--font-size-compact-display);
-  }
-}
-
-/* Narrow laptops: label hotspots shrink to icon buttons so they clear the can (from 1200 px the can sits clear of
-   the labelled hotspots, which read as controls instead of an unlabelled icon rail). */
-@media (max-width: 1199px) {
-  .hotspot {
-    padding: 0 var(--space-3xs);
-  }
-
-  .hotspot__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-}
-
-/* A pack on the stage (6, 12 or 24 cans): the hotspots fold to their dots so the pack has the room. Opening one
-   brings the single can back, labels and all. */
-.pdp-hotspots.is-pack .hotspot {
-  padding: 0 var(--space-3xs);
-}
-
-.pdp-hotspots.is-pack .hotspot__label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-
-/* Narrow product page: hotspots clear the header. */
-@media (max-width: 1023px) {
-  .pdp-hotspots {
-    top: var(--layout-header-height);
   }
 }

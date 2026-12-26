@@ -23,7 +23,7 @@ export const CAROUSEL_CONFIG = {
   pitchX: -0.2,          // focused can: bottom toward camera, underside ellipse visible
   pitchNeighbour: -0.06, // neighbours stand closer to upright
   yawHeroY: -0.35,       // logo turned toward camera
-  rollZ: 0.08,           // focused can leans a little left
+  rollZ: 0.2,            // focused can leans about 12° to the left
   neighbourLean: 0.42,   // neighbours lean toward the centre, like a fan
   scatter: 0.4,          // per-can height/roll jitter (desktop): a light, stable tumble so the ring floats like the reference, not a shelf
   scatterMobile: 0.4,

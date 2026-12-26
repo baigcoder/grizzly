@@ -48,7 +48,8 @@ test('shipping: below the free-delivery threshold the fee applies, above it deli
 
 test('product: adding to a full line shows a clear error and the control recovers', async ({ page }) => {
   test.setTimeout(90_000);
-  await seedBag([{ productSlug: 'peach', packOptionId: 'pack-6', quantity: 99 }])(page);
+  // the page opens on a single can
+  await seedBag([{ productSlug: 'peach', packOptionId: 'single', quantity: 99 }])(page);
   await page.goto('/products/peach');
   await ready(page);
   await page.getByRole('button', { name: 'Add to bag' }).first().click();

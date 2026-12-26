@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { STORES } from './data/brand';
 import { FLAVORS } from './data/flavors';
 import { getProductBySlug } from './data/products';
 import { applyHead } from './seo/applyHead';
@@ -9,9 +10,7 @@ import { SiteHeader } from './components/SiteHeader';
 import { MenuDrawer } from './components/MenuDrawer';
 import { ChapterRail } from './components/ChapterRail';
 import { DebugHud } from './components/DebugHud';
-import { SiteFrame } from './components/SiteFrame';
 import { NOTICE_LAYOUT_EVENT } from './components/noticeLayout';
-import { SCENE_SEQUENCE } from './webgl/sceneStates';
 import { StageBackdrop } from './components/StageBackdrop';
 import { Atmosphere } from './components/Atmosphere';
 import { HeroCarousel } from './components/HeroCarousel';
@@ -167,6 +166,8 @@ export const App: React.FC = () => {
   const sceneManagerRef = useRef<SceneManager | null>(null);
 
   const [isReady, setIsReady] = useState(false);
+  /** The scene has its GPU context (html[data-scene-built]); until then the page under a loader is not drawn. */
+  const [isSceneBuilt, setSceneBuilt] = useState(false);
   // ?debug=1: frame-rate readout for checks on real devices
   const [showDebugHud] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1');
   const [route, setRoute] = useState<AppRoute>(parseCurrentRoute);
@@ -186,12 +187,13 @@ export const App: React.FC = () => {
   const { isOpen: isCartOpen, toggleCart } = useCart();
   const isHome = route.type === 'HOME';
   // phones page one chapter per swipe from the hero to the lineup, then scroll freely (useSmoothScroll)
-  const { scrollToElement } = useSmoothScroll(
-    isHome && isReady,
-    '.home > .home-section:not(.faq)',
+  // (the product page glides the same way, without chapters)
+  const { scrollToElement, scrollToTop } = useSmoothScroll(
+    (isHome || route.type === 'PRODUCT') && isReady,
+    isHome ? '.home > .home-section:not(.faq)' : undefined,
     isHome && webGlAvailable,
-    '.home > .home-section',
-    '#full-gamme'
+    isHome ? '.home > .home-section' : undefined,
+    isHome ? '#full-gamme' : undefined
   );
   const { scene, chapter, sectionIndex } = useHomeScroll(isHome, sceneManagerRef);
   useCanKeys(isHome ? 'HOME' : route.type === 'PRODUCT' ? 'PRODUCT' : 'OTHER', sceneManagerRef);
@@ -209,14 +211,17 @@ export const App: React.FC = () => {
         setActiveIndex(index);
       }
     }
+    // another flavor picked at the top of a product page: the can changes in place and the page stays where it is
+    const inPlace = previous.type === 'PRODUCT' && next.type === 'PRODUCT' && window.scrollY < window.innerHeight * 0.6;
     const update = () => {
       setRoute(next);
       if (wantsScene(next)) setSceneWanted(true);
       sm?.setRoute(sceneRoute(next), next.type === 'PRODUCT' ? next.slug : undefined);
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (!inPlace) scrollToTop();
     };
     // a new page fades in; a jump within the same page (a home section) stays instant
-    if (previous.type !== next.type || (previous.type === 'PRODUCT' && next.type === 'PRODUCT')) withPageTransition(update);
+    if (inPlace) update();
+    else if (previous.type !== next.type || (previous.type === 'PRODUCT' && next.type === 'PRODUCT')) withPageTransition(update);
     else update();
     const hash = new URL(targetUrl, window.location.origin).hash.slice(1);
     if (hash) {
@@ -225,7 +230,7 @@ export const App: React.FC = () => {
         requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'instant' }))
       );
     }
-  }, []);
+  }, [scrollToTop]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -256,7 +261,6 @@ export const App: React.FC = () => {
     }
 
     let cancelled = false;
-    let readyFrame = 0;
     let readyTimer = 0;
     let teardown: () => void = () => {};
     const startRoute = parseCurrentRoute();
@@ -274,6 +278,8 @@ export const App: React.FC = () => {
         if (cancelled) return;
         const sm = new SceneManager(canvas);
         performance.mark('grizzly:scene-created');
+        document.documentElement.dataset.sceneBuilt = 'true';
+        setSceneBuilt(true);
         sceneManagerRef.current = sm;
         // Reduced motion keeps the 3D scene but drops to the light tier, with no intro, spin or tilt.
         const quality = pickQuality(readDeviceSignals(prefersReducedMotion()));
@@ -303,13 +309,11 @@ export const App: React.FC = () => {
           setSceneUp(true);
           setIsReady(true);
         };
-        // ready after two drawn frames, or after 1.5 s at the latest: a browser that holds frames back (a tab
-        // opened behind another) must never leave the loader up
-        // (and the shaders compiled: the cans appear the moment the loader leaves, and a compile then is a hitch)
-        readyTimer = window.setTimeout(markReady, 2000);
-        readyFrame = requestAnimationFrame(() => {
-          readyFrame = requestAnimationFrame(() => void sm.warm.then(markReady));
-        });
+        // Ready once the shaders are compiled, the first frame is drawn and the cans wear their labels, so the loader
+        // never opens onto black cans or a hitch; after 7 s at the latest, so a slow link never locks anyone out.
+        sm.onContextGone = () => setWebGlAvailable(false);
+        readyTimer = window.setTimeout(markReady, 7000);
+        void Promise.all([sm.warm, sm.labelled]).then(() => !cancelled && markReady());
         teardown = () => {
           unsubscribe();
           if (sceneManagerRef.current === sm) sceneManagerRef.current = null;
@@ -323,7 +327,6 @@ export const App: React.FC = () => {
       });
     return () => {
       cancelled = true;
-      cancelAnimationFrame(readyFrame);
       window.clearTimeout(readyTimer);
       teardown();
     };
@@ -356,11 +359,14 @@ export const App: React.FC = () => {
       frame = requestAnimationFrame(() => {
         const sm = sceneManagerRef.current;
         sm?.setProductScroll(window.scrollY / window.innerHeight);
-        // The pinned can (and its hotspots and hint) lift away as the full-width related flavors arrive: from their
+        // The pinned can (and its hint) lift away as the full-width related flavors arrive: from their
         // top entering the screen until it is 40% up (it used to wait for the page's last 0.8 screens, so the can sat
         // over the related cards). Falls back to the page end when there is no related section.
         const related = document.querySelector('.pdp-section--related');
         const height = window.innerHeight;
+        // the can turns with the page: front above the facts, its facts panel once they are at reading height
+        const facts = document.querySelector('.pdp-section--facts');
+        if (facts) sm?.setProductTurn((height * 0.96 - facts.getBoundingClientRect().top) / (height * 0.6));
         const exit = related
           ? Math.min(1, Math.max(0, (height - related.getBoundingClientRect().top) / (height * 0.6)))
           : Math.min(1, Math.max(0, 1 - (document.documentElement.scrollHeight - window.scrollY - height) / height / 0.8));
@@ -492,15 +498,16 @@ export const App: React.FC = () => {
 
   const menuItems: MenuItem[] = [
     { key: 'range', href: '/shop', onSelect: () => navigate('/shop') },
-    { key: 'limited', href: '/limited', onSelect: () => navigate('/limited') },
-    { key: 'benefits', href: '/#benefits-1', onSelect: () => goToSection('benefits-1') },
     { key: 'mix', href: '/mix', onSelect: () => navigate('/mix') },
+    { key: 'limited', href: '/limited', onSelect: () => navigate('/limited') },
     { key: 'finder', href: '/#gamme', onSelect: () => setIsFinderOpen(true) },
     { key: 'halal', href: '/halal-zamzam', onSelect: () => navigate('/halal-zamzam') },
-    { key: 'stores', href: '/stores', onSelect: () => navigate('/stores') },
+    // the store page joins the menu once there is a store to find (grizzly.json → stores.items)
+    ...(STORES.length > 0 ? [{ key: 'stores' as const, href: '/stores', onSelect: () => navigate('/stores') }] : []),
     { key: 'about', href: '/about', onSelect: () => navigate('/about') },
-    { key: 'faq', href: '/#FAQ', onSelect: () => goToSection('FAQ') },
-    { key: 'newsletter', href: '/#newsletter', onSelect: () => goToSection('newsletter') },
+    { key: 'benefits', href: '/#benefits-1', onSelect: () => goToSection('benefits-1'), minor: true },
+    { key: 'faq', href: '/#FAQ', onSelect: () => goToSection('FAQ'), minor: true },
+    { key: 'newsletter', href: '/#newsletter', onSelect: () => goToSection('newsletter'), minor: true },
   ];
 
   // Where the visitor is now, for the menu's current marker: the route, or on the home page the section in view
@@ -536,6 +543,12 @@ export const App: React.FC = () => {
     },
     [isHome, navigate, selectFlavor]
   );
+
+  // While the loader is up, every chapter's copy is drawn once, invisibly, underneath it (loader.css). A browser builds
+  // its own drawing programs the first time it meets a kind of shape or text; met mid-scroll, each one froze a first
+  // visit for 200 to 400 ms. The scene goes first: asked for its GPU context behind that drawing, it blocked the page
+  // for two seconds; after it, the drawing runs while the scene's own materials compile.
+  const isRehearsing = isHome && isSceneBuilt && !isReady && loaderMode === 'cinematic';
 
   const handlePreloaderDone = useCallback(() => setIsReady(true), []);
   // stable, so the product page's pack effect runs only when the chosen pack changes
@@ -589,7 +602,7 @@ export const App: React.FC = () => {
           ref={canvasRef}
           className="webgl-canvas"
           role="img"
-          aria-label="Grizzly Energy cans in a cold mountain night: Blue Raspberry, Mango Fuego, Watermelon, Strawberry Kiwi, Peach and Blackout Berry. Everything shown here is also written on the page."
+          aria-label={`Grizzly Energy cans in a dark studio: ${FLAVORS.map((flavor) => flavor.name).join(', ')}. Everything shown here is also written on the page.`}
         />
       ) : (
         <FallbackStage activeIndex={activeIndex} showCan={!sceneWanted ? false : true} />
@@ -599,8 +612,6 @@ export const App: React.FC = () => {
         <div className="page-backdrop" data-variant={route.type === 'HALAL' ? 'halal' : undefined} aria-hidden="true" />
       )}
 
-
-      <SiteFrame scene={isHome ? scene : 'page'} chapter={isHome ? sectionIndex : undefined} chapters={SCENE_SEQUENCE.length - 1} />
       {isHome && isReady && <ChapterRail active={sectionIndex} onJump={scrollToSection} />}
 
       <SiteHeader
@@ -610,7 +621,7 @@ export const App: React.FC = () => {
         onOpenBag={() => toggleCart(true)}
         onShop={() => navigate('/shop')}
       />
-      <MenuDrawer isOpen={isMenuOpen} onClose={() => setIsMenuOpen(false)} items={menuItems} activeKey={menuActiveKey} />
+      <MenuDrawer isOpen={isMenuOpen} onClose={() => setIsMenuOpen(false)} items={menuItems} activeKey={menuActiveKey} canSlug={FLAVORS[activeIndex % FLAVORS.length].id} />
       <FlavorFinder isOpen={isFinderOpen} onClose={() => setIsFinderOpen(false)} onRecommend={handleRecommend} />
 
       <CartDrawer isOpen={isCartOpen} onClose={() => toggleCart(false)} onNavigate={navigate} />
@@ -639,7 +650,7 @@ export const App: React.FC = () => {
         </main>
       ) : route.type === 'HALAL' ? (
         <main id="main" className="page">
-          <Suspense fallback={null}><HalalPage /></Suspense>
+          <Suspense fallback={null}><HalalPage onNavigate={navigate} /></Suspense>
         </main>
       ) : route.type === 'ABOUT' ? (
         <main id="main" className="page">
@@ -665,7 +676,6 @@ export const App: React.FC = () => {
             onRotate={(dx, dy) => sceneManagerRef.current?.rotateProduct(dx, dy)}
             onFling={(vx) => sceneManagerRef.current?.flingProduct(vx)}
             onPackChange={handlePackChange}
-            onView={(view) => sceneManagerRef.current?.setProductView(view)}
             onHighlightBenefit={highlightBenefit}
             isWebglAvailable={webGlAvailable}
           />
@@ -679,14 +689,15 @@ export const App: React.FC = () => {
             onPrev={() => stepFlavor(-1)}
             onNext={() => stepFlavor(1)}
           />
-          <ProfileSection activeIndex={activeIndex} isActive={scene === 'flavor'} onViewDetails={(slug) => navigate(`/products/${slug}`)} />
+          <ProfileSection activeIndex={activeIndex} isActive={scene === 'flavor' || isRehearsing} onViewDetails={(slug) => navigate(`/products/${slug}`)} />
           <BenefitsSection
             activeChapter={chapter}
-            showRail={scene === 'flavor' || scene === 'benefit'}
+            isRehearsing={isRehearsing}
+            showRail={scene === 'flavor' || scene === 'benefit' || isRehearsing}
             onNavigateChapter={(index) => scrollToSection(`benefits-${index + 1}`)}
           />
           <ArgumentSection isActive={scene === 'argument'} />
-          <FullGammeSection isActive={scene === 'lineup'} onShop={() => navigate('/shop')} />
+          <FullGammeSection isActive={scene === 'lineup' || isRehearsing} onShop={() => navigate('/shop')} />
           <HomeReviews />
           <FaqSection isActive={sectionIndex >= 8} />
           <NewsletterFooter onNavigate={navigate} />
@@ -706,7 +717,7 @@ export const App: React.FC = () => {
       <PointerFX onTilt={handleTilt} />
       {showDebugHud && <DebugHud />}
       <CookieNotice isReady={isReady} />
-      <LimitedTeaser isReady={isReady} isHome={isHome} onNavigate={navigate} />
+      <LimitedTeaser isActive={isHome && isReady && scene === 'lineup'} onNavigate={navigate} />
       {/* shown by CSS only on a phone held sideways (chrome.css): the home story is staged for an upright screen */}
       {isHome && (
         <p className="rotate-notice display" role="status">

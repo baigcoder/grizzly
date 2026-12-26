@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createCanMesh, setCanFinish, setCanFocus } from './canModel';
-import { createMetalEnvironment, createStudioEnvironment } from './studioEnv';
+import { createStudioEnvironments, type StudioEnvironments } from './studioEnv';
+import { applyTone } from './tone';
+import { enableStudioTurn } from './liveLight';
 import { SCENE_COLOR } from './palette';
 import { CAN } from './canDimensions';
 import { LABEL } from '../data/brand';
@@ -16,8 +18,7 @@ export class CanViewer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
-  private readonly env: THREE.Texture;
-  private readonly metalEnv: THREE.Texture;
+  private readonly environments: StudioEnvironments;
   private can: THREE.Group | null = null;
   private textures: THREE.Texture[] = [];
   private frame = 0;
@@ -36,17 +37,15 @@ export class CanViewer {
     private readonly reducedMotion: boolean
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2));
     this.renderer.setClearColor(0x000000, 0);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    applyTone(this.renderer, 1.15);
+    enableStudioTurn();
     this.renderer.domElement.className = 'can3d__canvas';
     host.append(this.renderer.domElement);
 
-    this.env = createStudioEnvironment(this.renderer);
-    this.metalEnv = createMetalEnvironment(this.renderer);
-    this.scene.environment = this.env;
+    this.environments = createStudioEnvironments(this.renderer);
+    this.scene.environment = this.environments.studio.texture;
     // the product renders' lighting: a cool overhead key, a chrome back edge, a soft front fill and a lift for the base
     const key = new THREE.DirectionalLight(SCENE_COLOR.key, 1.5);
     key.position.set(-4.2, 6.5, 4.2);
@@ -89,7 +88,7 @@ export class CanViewer {
       });
     this.textures = await Promise.all([get(urls.albedo, true), get(urls.surface, false), get(urls.normal, false)]);
     const [albedo, surface, normal] = this.textures;
-    this.can = createCanMesh(albedo, surface, false, normal, this.metalEnv);
+    this.can = createCanMesh(albedo, surface, false, normal, this.environments.metal.texture);
     if (flavorId) setCanFinish(this.can, flavorId);
     setCanFocus(this.can, 1);
     this.scene.add(this.can);
@@ -163,8 +162,8 @@ export class CanViewer {
       (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((material) => material.dispose());
     });
     this.textures.forEach((texture) => texture.dispose());
-    this.env.dispose();
-    this.metalEnv.dispose();
+    this.environments.studio.dispose();
+    this.environments.metal.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

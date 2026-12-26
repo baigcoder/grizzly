@@ -10,7 +10,9 @@
  */
 import * as THREE from 'three';
 import { createCanMesh, setCanFinish, setCanFocus, CAN } from '../src/webgl/canModel';
-import { createMetalEnvironment, createStudioEnvironment } from '../src/webgl/studioEnv';
+import { createStudioEnvironments } from '../src/webgl/studioEnv';
+import { applyTone } from '../src/webgl/tone';
+import { enableStudioTurn } from '../src/webgl/liveLight';
 import { SCENE_COLOR } from '../src/webgl/palette';
 import { LABEL } from '../src/data/brand';
 import { FLAVORS } from '../src/data/flavors';
@@ -25,25 +27,25 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserv
 renderer.setPixelRatio(1);
 renderer.setSize(WIDTH, HEIGHT);
 renderer.setClearColor(0x000000, 0);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+applyTone(renderer, 1.08);
+enableStudioTurn();
 
 const scene = new THREE.Scene();
-scene.environment = createStudioEnvironment(renderer);
+const environments = createStudioEnvironments(renderer);
+scene.environment = environments.studio.texture;
 // the can's aluminium ends reflect their own lightbox, as in the site (canModel.createCanMesh)
-const metalEnv = createMetalEnvironment(renderer);
+const metalEnv = environments.metal.texture;
 
 // the stage's product lighting: a cool overhead key, a chrome back edge, a soft front fill and a lift for the base
-const key = new THREE.DirectionalLight(SCENE_COLOR.key, 1.5);
+const key = new THREE.DirectionalLight(SCENE_COLOR.key, 1.05);
 key.position.set(-4.2, 6.5, 4.2);
-const rim = new THREE.DirectionalLight(SCENE_COLOR.rim, 2.2);
+const rim = new THREE.DirectionalLight(SCENE_COLOR.rim, 2.6);
 rim.position.set(3.2, 3.5, -5);
-const fill = new THREE.DirectionalLight(SCENE_COLOR.softFill, 0.45);
+const fill = new THREE.DirectionalLight(SCENE_COLOR.softFill, 0.18);
 fill.position.set(2.6, -0.6, 4);
-const baseFill = new THREE.DirectionalLight(SCENE_COLOR.baseFill, 0.6);
+const baseFill = new THREE.DirectionalLight(SCENE_COLOR.baseFill, 0.25);
 baseFill.position.set(0.5, -6, 3);
-scene.add(key, rim, fill, baseFill, new THREE.HemisphereLight(SCENE_COLOR.skyFill, SCENE_COLOR.groundFill, 0.25));
+scene.add(key, rim, fill, baseFill, new THREE.HemisphereLight(SCENE_COLOR.skyFill, SCENE_COLOR.groundFill, 0.14));
 
 // A long lens from a little above: the can reads straight on with a sliver of its lid, as on a product shot.
 const totalHeight = CAN.shellHeight + CAN.topHeight + CAN.bottomHeight;
@@ -80,12 +82,7 @@ for (const slug of slugs) {
   const can = createCanMesh(albedo, surface, false, normal, metalEnv);
   setCanFinish(can, slug); // the flavor's finish (brightness, saturation, metal), as in the site
   setCanFocus(can, 1);
-  // Small and flat on a card, the studio strips read as two white bars down the label (a glass tube, not a can):
-  // keep the varnish streak but soften it, so the artwork reads through.
-  const shell = can.getObjectByName('Shell') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
-  shell.material.envMapIntensity = 0.42;
-  shell.material.clearcoat = 0.45;
-  shell.material.clearcoatRoughness = 0.22;
+  // (lit exactly like the hero can: setCanFocus carries its gloss and varnish)
   // the label's front panel to the camera (u = 0.5 faces it at rotation 0)
   can.rotation.y = (0.5 - LABEL.frontCenterU) * Math.PI * 2;
   scene.add(can);

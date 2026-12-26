@@ -66,9 +66,6 @@
   --color-zamzam-water: #08161a;
 
   /* Plain pages (pages.css): night studio, lit from above. */
-  --color-page-top: #0b0e15;
-  --color-page-mid: #07090e;
-  --color-page-floor: #05060a;
   /* Mashrabiya tile: an eight-point star (two interlaced squares) joined to its neighbours, in dawn gold. */
   --image-mashrabiya: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23d9b36c' stroke-width='1'%3E%3Crect x='22' y='22' width='28' height='28'/%3E%3Crect x='22' y='22' width='28' height='28' transform='rotate(45 36 36)'/%3E%3Cpath d='M0 36h10M62 36h10M36 0v10M36 62v10'/%3E%3C/g%3E%3C/svg%3E");
 
@@ -89,7 +86,6 @@
   --texture-brushed: repeating-linear-gradient(0deg, var(--color-black-a10) 0 1px, transparent 1px 3px);
   --blur-forming: 0.9rem;
   --drift-distance: 2.5vw;
-  --image-night-stage: url('/brand/night-stage.jpg'); /* still of the WebGL night stage (no-WebGL fallback and first paint) */
 
   /* Quiet chapter (Zamzam and halal): slow, single strokes */
   --motion-draw: 2.6s;
@@ -97,10 +93,7 @@
   --size-seal: min(34vh, 21.5rem);
   --size-seal-inline: 5.5rem; /* the Zamzam chapter badge */
   --stroke-seal: 0.5;
-  --size-shop-card: 26rem;
   --size-fact: 17rem;
-  --size-shop-can: 9rem;
-  --size-shop-can-narrow: 6.5rem;
   --size-seal-latin: 4.2px; /* in seal viewBox units */
   --letter-spacing-label: 0.3em;
 
@@ -121,9 +114,7 @@
   --font-size-question: var(--size-15);
   --font-size-menu: var(--size-225);
   /* phones: every item on one line and the whole menu in one screen (36px wrapped and scrolled at 390px) */
-  --font-size-menu-phone: clamp(var(--size-125), 6vw, var(--size-15));
   --font-size-3xl: var(--size-3);
-  --font-size-4xl: var(--size-9);
   --font-size-compact-display: var(--size-6); /* giant titles on short laptop screens */
   --font-size-giant: clamp(var(--size-3), 11.5vw, 15rem);
   --line-height-body: 1.5;
@@ -151,7 +142,7 @@
   --layout-frame-inset: 5.5rem;   /* corner brackets ≈ 80px from the edge at 1920 */
   --layout-gutter: 4.75rem;       /* header content ≈ 76px from the edge */
   --layout-text-inset: 12.25rem;  /* section copy ≈ 196px from the edge */
-  --layout-copy-max: 28rem;
+  --layout-copy-max: min(26rem, 24vw); /* clear of the can in the close-up chapters */
   --layout-faq-max: 48rem;
   --layout-form-max: 35rem;
   --layout-header-height: 9.5rem;
@@ -167,9 +158,10 @@
   --radius-sm: var(--radius-05);
   --radius-md: var(--radius-1);
   --radius-round: 999px;
-  --shadow-glow: var(--shadow-glow-white);
+  /* no glows: light belongs to the 3D scene, and a blurred shadow over the canvas is repainted every frame */
+  --shadow-glow: none;
   --shadow-ring: var(--shadow-ring-white);
-  --shadow-accent-glow: 0 0 1.5rem 0 var(--color-accent);
+  --shadow-accent-glow: 0 0 0 var(--border-hairline) var(--color-accent);
 
   /* Motion */
   --motion-instant: var(--duration-200);
@@ -191,7 +183,6 @@
   --line-height-tight: 1.15;
   --line-height-snug: 1.3;
   --line-height-tag: 1.6;
-  --line-height-giant: 0.8;
 
   /* Interaction states */
   --opacity-hover: 0.72;
@@ -205,18 +196,13 @@
   --scale-shrink: 0.85;
 
   /* Effects */
-  --blur-glint: 2px;
-  --blur-glass: 24px;
   --blur-glow: 64px;
-  --saturate-glass: 1.2;
 
   /* Motion choreography */
   --stagger-char: 22ms;
-  --stagger-item: 50ms;
   --delay-reveal-body: 160ms;
-  --delay-finale-cta: 1400ms; /* after the cans have landed */
+  --delay-finale-cta: 600ms; /* as the cans land */
   --delay-reveal-line: 120ms;
-  --motion-pulse: 1600ms;
   --motion-bars: 900ms;
   --motion-cloud: 22s;
   --reveal-distance: 105%;
@@ -225,21 +211,15 @@
   --size-logo: 9.5rem;
   --size-benefit-icon: 1.75rem;
   --size-field: 4rem;
-  --layout-chrome-top: 8.25rem;      /* corner brackets and menu panel top */
-  --layout-menu-right: 6.75rem;
-  --layout-menu-min: 19.5rem;
-  --layout-tick-top: 13.5rem;
-  --layout-tick-bottom: 8rem;
-  --layout-hint-bottom: 12rem;
   --layout-loader-word-max: 64rem;   /* loader wordmark width cap */
-  --layout-arrow-offset: 8rem;       /* hero arrows from the centre line, either side of the centre can (as in the reference) */
+  --layout-arrow-offset: 11rem;      /* hero arrows from the centre line, either side of the centre can (as in the reference) */
   --layout-header-scrim: 8.5rem;     /* dark fade behind the header over close-up chapters */
   --layout-arrow-top: 47%;           /* hero arrows at the centre can's mid-height */
   --layout-slider-width: 37.5rem;
   --layout-letters-inset: 8.2rem;
   --layout-footer-max: 50rem;
   --layout-intro-max: 30rem;
-  --layout-faq-lead: 62svh;          /* FAQ title sits under the rising lineup */
+  --layout-faq-lead: 45svh;          /* FAQ title sits under the rising lineup, the first question still on screen */
   --cta-fade-rate: 36;               /* finale call to action gone about a third into the next segment */
   --hero-fade-rate: 30;              /* hero HUD gone a quarter into the first segment, before it reaches the cans */
 
@@ -325,42 +305,30 @@
   --tilt-hover: -4deg;
   --underline-offset: 0.3em;
 }
-:root { --layout-faq-lead-compact: 48svh; }
+:root { --layout-faq-lead-compact: 42svh; }
 
 :root {
   /* Shop extras */
   --size-can-top: 3.5rem;
   --size-can-top-small: 1.75rem;
-  --size-can-top-carton: 4.25rem; /* cans in the pack carton: larger, they are the hero of the page */
-  --carton-tilt: 34deg;
   --spec-leader: 4.5rem; /* spec callout leader line, label to can */
   --spec-dot: 0.4rem;
 
-  /* Liquid glass (glass.css): every panel floating over the scene */
-  --glass-fill: color-mix(in oklab, var(--color-surface-panel) 58%, transparent);
+  /* Panels over the scene (glass.css): solid dark metal. (Frosted glass blurred the live canvas again on every frame:
+     it was the main cause of dropped frames while scrolling.) */
+  --glass-fill: var(--color-surface-panel);
   --glass-edge: var(--color-white-a12);
-  --glass-sheen: radial-gradient(120% 70% at 0% 0%, color-mix(in oklab, var(--color-accent) 12%, transparent), transparent 60%);
+  --glass-sheen: linear-gradient(180deg, var(--color-white-a04), transparent 40%);
   --glass-highlight: inset 0 var(--border-hairline) 0 var(--color-white-a20);
   --glass-highlight-side: inset var(--border-hairline) 0 0 var(--color-white-a12);
   --glass-shadow: 0 1.5rem 3.75rem -1.25rem var(--color-black-a70);
-  --glass-shadow-soft: 0 1rem 2.5rem -1.5rem var(--color-black-a70);
-  --glass-blur: 28px;
-  --glass-saturate: 1.6;
   --motion-glass: 520ms;
   --ease-glass: cubic-bezier(0.22, 1, 0.36, 1); /* the pack carton seen from above at an angle */
-  --carton-depth: 0.6rem; /* how deep each can well is */
-  --size-hotspot: 2.25rem;
-  --layout-checkout-max: 72rem;
-  --layout-story-max: 60rem;
-  --size-bear-watermark: 56rem;
-  --size-palette-min: 9rem;
-  --size-story-col: 16rem;
-  --layout-hotspot-panel: 20rem;
+
   /* Pointer layer, benefit hexagon, notices (Stage 5) */
   --size-cursor: 2.25rem;
   --size-cursor-hover: 3.5rem;
   --size-hex-emblem: 4.5rem;
   --layout-notice-max: 30rem;
-  --stroke-hex: 2.5;
 }
 :root { --opacity-watermark: 0.32; }

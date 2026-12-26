@@ -5,9 +5,10 @@ import { audioManager } from '../audio/audioManager';
 import { SATIN_GLOSS, createCanMesh, disposeCanMaterials, getCanSurface, setCanFocus, setCanAccent, setCanFinish } from './canModel';
 import { disposeCanGeometry } from './canGeometry';
 import { LabelTextures } from './labelTextures';
-import { createMetalEnvironment, createStudioEnvironment } from './studioEnv';
+import { createStudioEnvironments, type StudioEnvironments } from './studioEnv';
 import { Stage, type StageParams } from './stage';
-import { PostFx } from './post';
+import { applyTone } from './tone';
+import { enableStudioTurn, studioTurn } from './liveLight';
 import { FloorReflections } from './reflections';
 import { Scene3DData } from '../types';
 import { CAROUSEL_CONFIG } from './sceneManagerConfig';
@@ -16,8 +17,7 @@ import type { SceneMoment } from './moments/types';
 import { FlavorLetters } from './moments/flavorLetters';
 import { RoarMoment } from './moments/roar';
 import { GhostText } from './moments/ghostText';
-import { ZamzamPool } from './moments/zamzamPool';
-import { moonPhase, twilight } from './liveSky';
+import { ZamzamWater } from './moments/zamzamWater';
 import { CanCrack } from './moments/canCrack';
 import { PackDisplay } from './packDisplay';
 import { CAN } from './canDimensions';
@@ -32,6 +32,7 @@ export type { SceneMode, SceneStateConfig };
 /** UV rects (u0, v0, u1, v1) of the four benefit blocks on the label's side panel (grizzly.json). */
 const LINEUP_PHONE_LIFT = 0.9;
 const ZAMZAM_GOLD = new THREE.Color(0xf2c879);
+const WATER_LIGHT = new THREE.Color(0x9fe4f2);
 const BENEFIT_GLOW_RECTS = LABEL.benefitBlocks.map(([u0, v0, u1, v1]) => new THREE.Vector4(u0, v0, u1, v1));
 
 /** Product page framing (same lens as the home scene). */
@@ -40,9 +41,8 @@ const PRODUCT_CAMERA = { x: 0, y: 0, z: 29, fov: 20 };
 // (x is recomputed per frame from the aspect, so the can sits in the middle of the stage column at any width)
 // rotY −0.35: the label's front art (u ≈ 0.556) faces the camera, as in the hero (+0.3 showed the nutrition side)
 const PRODUCT_POSE = { x: -3.3, y: 0.3, z: 0, scale: 1.7, rotX: 0.08, rotY: -0.35, rotZ: 0.11 };
-/** Where the can's centre sits across the frame on wide screens (0 left edge, 1 right edge): the stage column's middle,
- * nudged right of the labelled hotspots. */
-const PRODUCT_STAGE_CENTRE = 0.37;
+/** Where the can's centre sits across the frame on wide screens (0 left edge, 1 right edge): the stage column's middle. */
+const PRODUCT_STAGE_CENTRE = 0.285;
 const PRODUCT_POSE_NARROW = { x: 0, y: 1.6, z: 0, scale: 1.1, rotX: 0.08, rotY: -0.35, rotZ: 0.14 };
 
 /** Two cans of every flavor in the hero ring and the finale row (a multiple of the flavor count keeps the ring even). */
@@ -84,7 +84,6 @@ export class SceneManager {
 
   private labels!: LabelTextures;
   private stage!: Stage;
-  private post: PostFx | null = null;
   private reflections: FloorReflections | null = null;
   public moments: SceneMoment[] = [];
   private roarMoment!: RoarMoment;
@@ -94,43 +93,22 @@ export class SceneManager {
     time: 0,
     aspect: 1,
     horizon: 0.4,
-    camX: 0,
-    camY: 0,
-    scroll: 0,
     accent: new THREE.Color(),
     accentPrev: new THREE.Color(),
     wipe: 1,
     wipeOrigin: new THREE.Vector2(0.5, 0.5),
-    moon: 1,
     field: 0,
     studio: 0,
-    moonPhase: 0.5,
-    dawn: 0,
-    dusk: 0,
-    mountains: 1,
-    mist: 1,
-    mistFg: 0.6,
     burst: 0,
     burstPos: new THREE.Vector2(0.5, 0.5),
-    water: 0,
     flash: 0,
     glow: 1,
     glowPos: new THREE.Vector2(0.5, 0.4),
-    stars: 1,
   };
-  /** Camera offsets added by moments (shake, push) after the timeline pose. */
-  public readonly cameraOffset = new THREE.Vector3();
-  public cameraRollOffset = 0;
   /** Per-frame pose offsets for the featured can, added by moments and the pick-up (reset every frame). */
   public readonly featuredOffset = { rotX: 0, posY: 0, posZ: 0, scale: 1 };
   /** Per-frame effects set by moments (reset to zero at the start of every frame). */
-  public readonly fx = { flash: 0, burst: 0, water: 0, burstPos: new THREE.Vector2(0.5, 0.5) };
-  /**
-   * A moment may take over one can's pose: `blend` mixes the layout pose toward this pose
-   * (position, Euler rotation, uniform scale). Used by the opening to hold the can close to the camera.
-   */
-  public readonly canOverride = { index: -1, blend: 0, position: new THREE.Vector3(), rotation: new THREE.Euler(), scale: 1 };
-  private readonly overrideEuler = new THREE.Euler();
+  public readonly fx = { flash: 0, burst: 0, burstPos: new THREE.Vector2(0.5, 0.5) };
 
   // Pointer position projected to world space at z=0 (hover proximity)
   private pointerLightTarget = { x: 0, y: 0, z: 4 };
@@ -144,8 +122,8 @@ export class SceneManager {
 
   // Per-can hover proximity state (smooth damped, outside React render)
   private canHoverInfluence: Float32Array = new Float32Array(0);
-  /** What the cans' aluminium ends reflect (a lightbox; the label keeps the soft studio). */
-  private metalEnv: THREE.Texture | null = null;
+  /** What the cans reflect: the label its soft studio, the aluminium ends a crisper one. Rebuilt after a lost context. */
+  private environments!: StudioEnvironments;
   private canIdlePhase: Float32Array = new Float32Array(0);
   /** Weight and liquid slosh of each can (canPhysics.ts), and the ring's motion that drives it. */
   private canPhysics = new CanPhysics(CAN_COUNT);
@@ -184,7 +162,6 @@ export class SceneManager {
   private reqId: number | null = null;
   private lastTime = 0;
   private carouselVelocity = 0;
-  private pixelRatioCap = 1.5;
 
   public carousel = {
     spacing: CAROUSEL_CONFIG.spacing,
@@ -241,7 +218,7 @@ export class SceneManager {
     camPosX: 0, camPosY: 0, camPosZ: 29, camRotX: 0, camRotY: 0, camRotZ: 0, fov: 20,
     canScale: 1.2, canPosX: 0, canPosY: 0, canPosZ: 0, canRotX: 0, canRotY: 0, canRotZ: 0, canSpin: 0,
     spacing: 1, wave: 1, swirl: 0, pointerInfluence: 0.15, labelDim: 0,
-    floorY: -3.6, reflect: 1, mountains: 1, moon: 1, mistFg: 0.6, glow: 1, stars: 1, field: 0, studio: 0,
+    floorY: -3.6, reflect: 1, glow: 1, field: 0, studio: 0,
   };
 
   public routeMode: 'HOME' | 'PRODUCT' | 'PAGE' | 'MIX' = 'HOME';
@@ -285,12 +262,15 @@ export class SceneManager {
   private readonly tmpEuler = new THREE.Euler();
   private readonly tmpQuaternion = new THREE.Quaternion();
   public productViewerRotation = { x: 0, y: 0, targetX: 0, targetY: 0 };
-  /** The share of that rotation made by setProductView (front / back panel turns): the pack ignores it, eased alike. */
-  private productViewTurn = { value: 0, target: 0 };
+  /** Scroll turns the product can from its front (0) to its facts panel (1), see setProductTurn. */
+  private productTurn = { value: 0, target: 0 };
   /** Spin left on the product can after a fling (radians per second), decaying like a real can on a turntable. */
   private productSpin = 0;
-  /** Flavor previewed on the product can while a swatch is hovered or focused (-1: the page's own flavor). */
-  private previewIndex = -1;
+  /**
+   * Flavor change in place: the can makes one full turn and wears its new label from the fastest point of it, which
+   * hides the change. `t` runs 0..1 (1 is still); `next` is the flavor it changes to, -1 once it has.
+   */
+  private readonly flavorTurn = { t: 1, next: -1 };
   /** Product page pack picker: how many cans the chosen pack holds, shown by the pack display (built on first use). */
   private productPackCount = 1;
   /** The pack count the stage builds: follows productPackCount only while the stage is on screen (see renderProduct). */
@@ -327,8 +307,10 @@ export class SceneManager {
   private timelineKeys: string[] = [];
   private timelineSeekedAt = -1;
   private targetTimelineProgress = 0;
-  /** How far the Zamzam chapter's dawn has come in (0–1, set by moments/zamzamPool.ts each frame). */
+  /** How far the Zamzam chapter's water has come in (0–1, set by moments/zamzamWater.ts each frame). */
   public zamzamLight = 0;
+  /** How much of the light under water plays on the can (0–1, same source). */
+  public waterOnCan = 0;
   /** Bottom of the site header (CSS px), measured with the hero title: the desktop can's lid stays below it. */
   private headerBottomPx = 0;
   /** Touch screens, where Lenis drives the finger scroll (useSmoothScroll). */
@@ -338,7 +320,6 @@ export class SceneManager {
   public sectionPosition = 0;
   /** Smoothed scroll speed in sections per second (signed): drives can inertia and the ice dust. */
   public scrollVelocity = 0;
-  private skyCheckedAt = -1e9;
   private lastSectionPosition = 0;
 
   /** When set, shaders and animation phases use this clock instead of real time (deterministic captures). */
@@ -348,7 +329,7 @@ export class SceneManager {
   /**
    * The canvas size in CSS px. On phones the height is the large viewport (the tallest seen at this width, i.e.
    * with the address bar hidden): the bar collapsing and expanding while scrolling fired a resize every time, and
-   * each one reallocated the renderer, post and backdrop buffers mid-scroll and shifted the framing. Now the bar
+   * each one reallocated the canvas mid-scroll and shifted the framing. Now the bar
    * simply slides over the bottom of the canvas. A width change (rotation) measures afresh.
    */
   public viewWidth = 0;
@@ -369,89 +350,94 @@ export class SceneManager {
     this.measureView();
     const width = this.viewWidth;
     const height = this.viewHeight;
-    // up to 2x on every tier for crisp labels; the frame-rate governor steps down on slow GPUs
-    this.pixelRatioCap = 2;
-    const pixelRatio = Math.min(window.devicePixelRatio, this.pixelRatioCap);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: !this.isLowPower,
+      antialias: true, // the picture is drawn straight to the canvas, so this is the only edge smoothing (phones too)
       alpha: false,
       powerPreference: 'high-performance',
     });
+    // reading a shader's error log makes the browser wait for that shader: development only
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    this.renderer.setPixelRatio(this.idealPixelRatio('HIGH'));
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setClearColor(SCENE_COLOR.night, 1);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    applyTone(this.renderer, 1.08);
+    enableStudioTurn();
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(20, width / height, 0.1, 1000);
     this.camera.position.set(0, 0, 29);
 
-    this.scene.environment = createStudioEnvironment(this.renderer);
-    this.metalEnv = createMetalEnvironment(this.renderer);
+    this.environments = createStudioEnvironments(this.renderer);
+    this.scene.environment = this.environments.studio.texture;
     this.setupLights();
     this.setupSceneObjects();
 
     this.quality = this.isLowPower ? 'MEDIUM' : 'HIGH';
-    this.stage = new Stage(this.renderer, width, height, this.quality);
+    this.stage = new Stage();
     this.scene.add(this.stage.background, this.stage.foreground);
 
     this.buildMasterTimeline();
     this.roarMoment = new RoarMoment(this);
     this.crack = new CanCrack();
-    this.moments.push(this.roarMoment, this.crack);
+    this.moments.push(this.roarMoment, this.crack, new GhostText(this), new FlavorLetters(this), new ZamzamWater(this));
+    if (!this.isLowPower) this.reflections = new FloorReflections(this.scene, this.cans, this.labels);
     this.bindEvents();
     (window as unknown as { __GRIZZLY_SCENE__: SceneManager }).__GRIZZLY_SCENE__ = this;
-    // Hidden cans are skipped by the renderer, so their shaders used to compile mid-intro, as the cans first appeared:
-    // that was the load stutter. compileAsync walks every material and uses the GPU's parallel compile where it exists.
-    this.warm = this.renderer.compileAsync(this.scene, this.camera).then(
-      () => undefined,
-      () => undefined
-    );
-    this.animate(0);
-    // Everything that is not needed for the first frame is built afterwards, one short task at a time.
-    this.scheduleDeferredSetup();
+    this.warm = this.warmUp();
   }
 
-  /** Resolves once the scene's shaders are compiled (the loader waits for it, up to its own cap). */
-  public warm: Promise<void> = Promise.resolve();
-  private deferredHandles: number[] = [];
+  /** Resolves once every shader is compiled and the first frame is drawn (the loader waits for it, up to its own cap). */
+  public warm: Promise<void>;
+  /** Resolves once the current route's cans wear at least their small labels. */
+  public labelled: Promise<unknown> = Promise.resolve();
   private disposed = false;
 
   /**
-   * Post-processing, floor reflections and the secondary moments (tagline type, Zamzam pool) are built after the first frame, each in its own task, instead of one long task before it.
-   * All of them are optional in the render loop (`?.` / empty lists), so the first frames simply render without them.
+   * Nothing is drawn until every material in the scene is compiled, on the GPU's own threads where it can. Drawing any
+   * earlier makes the browser wait for the shaders on the main thread: that was an eight-second freeze on a first
+   * visit. Then one rehearsal frame shows everything the page will ever show, so no effect meets the GPU for the first
+   * time in the middle of a scroll. The loader covers both.
    */
-  private scheduleDeferredSetup() {
-    const steps: Array<() => void> = [
-      () => {
-        // setQuality may already have built it (reduced motion / low tiers)
-        if (!this.post) this.buildPost(this.viewWidth, this.viewHeight, this.renderer.getPixelRatio());
-      },
-      () => {
-        if (!this.isLowPower) this.reflections = new FloorReflections(this.scene, this.cans, this.labels);
-      },
-      () => this.moments.push(new GhostText(this), new FlavorLetters(this)),
-      () => this.moments.push(new ZamzamPool(this)),
-    ];
-    const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
-    const next = () => {
-      const step = steps.shift();
-      if (!step || this.disposed) return;
-      step();
-      // reflections and moments add materials of their own: compile them here, off the render path
-      void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
-      queue();
-    };
-    const queue = () => {
-      const handle = idleWindow.requestIdleCallback ? idleWindow.requestIdleCallback(next, { timeout: 600 }) : window.setTimeout(next, 60);
-      this.deferredHandles.push(handle);
-    };
-    // first, let the first frames render
-    this.deferredHandles.push(window.setTimeout(queue, 120));
+  private async warmUp() {
+    await this.compile();
+    if (this.disposed) return;
+    this.rehearse();
+    this.lastTime = performance.now();
+    this.animate(this.lastTime);
+    if (this.routeMode === 'PRODUCT') this.preparePacks();
+  }
+
+  /** Product page: the pack sizes are built and compiled in a quiet moment, before anyone picks one. */
+  private preparePacks() {
+    window.setTimeout(() => {
+      if (this.disposed || this.routeMode !== 'PRODUCT') return;
+      this.ensurePack().prepare(this.activeProductIndex);
+      void this.compile();
+    }, 1200);
+  }
+
+  /** Compiles whatever is new in the scene, off the render path. Gives up waiting (never rejects) after ten seconds. */
+  private compile() {
+    return Promise.race([
+      this.renderer.compileAsync(this.scene, this.camera).then(
+        () => undefined,
+        () => undefined
+      ),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 10_000)),
+    ]);
+  }
+
+  private rehearse() {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((object) => {
+      if (object.visible) return;
+      hidden.push(object);
+      object.visible = true;
+    });
+    this.renderer.render(this.scene, this.camera);
+    hidden.forEach((object) => (object.visible = false));
   }
 
   // ───────────────────────── setup ─────────────────────────
@@ -496,7 +482,7 @@ export class SceneManager {
 
     for (let i = 0; i < CAN_COUNT; i += 1) {
       const maps = this.labels.get(i % FLAVORS.length);
-      const can = createCanMesh(maps.albedo, maps.surface, this.cheapCan, this.cheapCan ? null : maps.normal, this.metalEnv);
+      const can = createCanMesh(maps.albedo, maps.surface, this.cheapCan, this.cheapCan ? null : maps.normal, this.environments.metal.texture);
       setCanAccent(can, FLAVORS[i % FLAVORS.length].theme.secondary);
       setCanFinish(can, FLAVORS[i % FLAVORS.length].id);
       can.visible = false;
@@ -512,13 +498,6 @@ export class SceneManager {
     for (let i = 0; i < CAN_COUNT; i += 1) this.canIdlePhase[i] = Math.random() * Math.PI * 2;
   }
 
-  private buildPost(width: number, height: number, pixelRatio: number) {
-    this.post?.dispose();
-    this.post = null;
-    if (this.quality === 'LOW') return;
-    this.post = new PostFx(this.renderer, this.scene, this.camera, width, height, pixelRatio, this.quality);
-  }
-
   /** Re-points every can (and its reflection) at a flavor's current textures. */
   private applyLabelMaps(flavorIndex: number) {
     const maps = this.labels.get(flavorIndex);
@@ -531,9 +510,10 @@ export class SceneManager {
       material.metalnessMap = maps.surface;
       material.roughnessMap = maps.surface;
       if (!this.cheapCan) material.normalMap = maps.normal;
-      material.needsUpdate = true;
     });
     this.reflections?.setAlbedo(flavorIndex, maps.albedo);
+    // to the GPU now, not in the frame that first shows the can
+    [maps.albedo, maps.surface, maps.normal].forEach((texture) => this.renderer.initTexture(texture));
   }
 
   /**
@@ -659,9 +639,9 @@ export class SceneManager {
     this.introStart = performance.now();
   }
 
-  /** The roar (first scroll of a visit): the bear behind the can, a small camera shake. */
+  /** The roar (first scroll of a visit): a growl, for visitors with sound on. */
   public roar() {
-    // only while the hero is in view: a visitor who lands deep in the page must not get the bear over a later chapter
+    // only while the hero is in view
     if (this.sectionPosition > 1) return;
     this.roarMoment.trigger();
   }
@@ -744,7 +724,7 @@ export class SceneManager {
   private govSlowWindows = 0;
   private govBaseRatio = 0;
   private govCapped = false;
-  private govTrial: { before: number; best: number; windows: number; ratio: number; quality: QualityLevel; refreshEvery: number } | null = null;
+  private govTrial: { before: number; best: number; windows: number; ratio: number; quality: QualityLevel } | null = null;
   private governQuality(rawDelta: number, time: number) {
     // (only a hidden tab or a multi-second gap resets the count: a device whose every frame takes 300 ms is exactly
     // the one that must step down)
@@ -771,42 +751,51 @@ export class SceneManager {
       if (trial.best < trial.before * 1.15) {
         this.govStep -= 1;
         this.setPixelRatio(trial.ratio);
-        this.stage.refreshEvery = trial.refreshEvery;
         this.applyQuality(trial.quality);
         this.govCapped = true;
       }
       return;
     }
     if (this.govStep >= 3) return;
-    this.govSlowWindows = fps >= 40 ? 0 : this.govSlowWindows + 1;
+    // while the picture is drawn denser than the screen there is sharpness to spare: give it up before the scroll suffers
+    const floor = this.renderer.getPixelRatio() > Math.max(1, window.devicePixelRatio) + 0.01 ? 52 : 40;
+    this.govSlowWindows = fps >= floor ? 0 : this.govSlowWindows + 1;
     // phones step down after one slow window (two let a struggling phone stutter through the first scrolls)
     if (this.govSlowWindows < (this.isLowPower ? 1 : 2)) return;
     this.govSlowWindows = 0;
-    this.govTrial = { before: fps, best: 0, windows: 0, ratio: this.renderer.getPixelRatio(), quality: this.quality, refreshEvery: this.stage.refreshEvery };
+    this.govTrial = { before: fps, best: 0, windows: 0, ratio: this.renderer.getPixelRatio(), quality: this.quality };
     this.govStep += 1;
     // from the density actually in use (the tier's cap), not the screen's: on a tablet capped at 1.5x the first
     // "step down" to 0.8 of the screen's 2x was a step up
     const base = (this.govBaseRatio ||= this.renderer.getPixelRatio());
     const ratios = [base, Math.max(1, base * 0.8), 1, 1];
     this.setPixelRatio(ratios[this.govStep]);
-    if (this.govStep >= 2) {
-      this.stage.refreshEvery = 3;
-      this.applyQuality('MEDIUM');
-    }
+    if (this.govStep === 2) this.applyQuality('MEDIUM');
     if (this.govStep >= 3) this.applyQuality('LOW');
   }
 
   private setPixelRatio(ratio: number) {
-    this.renderer.setPixelRatio(ratio);
-    this.post?.setPixelRatio(ratio);
+    if (Math.abs(ratio - this.renderer.getPixelRatio()) > 0.001) this.renderer.setPixelRatio(ratio);
+  }
+
+  /**
+   * How many pixels to draw per CSS pixel. Phones and dense screens: their own density, up to 2x. A capable desktop on a
+   * plain 1x monitor draws 1.5x and lets the browser scale down, which is what keeps small label print and thin rims
+   * clean there. A pixel budget holds very large windows back.
+   */
+  private idealPixelRatio(level: QualityLevel) {
+    const density = window.devicePixelRatio || 1;
+    if (level === 'LOW') return Math.min(density, 1);
+    if (this.isLowPower) return Math.min(density, window.innerWidth < 768 ? 2 : 1.5);
+    if (level === 'MEDIUM') return Math.min(density, 1.5);
+    const budget = Math.sqrt(5_200_000 / Math.max(1, this.viewWidth * this.viewHeight));
+    return Math.max(Math.min(density, 1), Math.min(2, Math.max(density, 1.5), budget));
   }
 
   private applyQuality(level: QualityLevel) {
     if (this.quality === level) return;
     this.quality = level;
-    this.buildPost(this.viewWidth, this.viewHeight, this.renderer.getPixelRatio());
     this.reflections?.setEnabled(level !== 'LOW');
-    this.stage.setQuality(level, this.viewWidth, this.viewHeight);
     this.onQualityChange?.(level);
   }
 
@@ -823,13 +812,7 @@ export class SceneManager {
       this.labels.maxLod = Math.min(this.labels.maxLod, 1);
       this.labels.loadNormals = false;
     }
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    // HIGH renders up to 2x for crisp labels; MEDIUM up to 2x on phone-sized screens, as the reference does (375×812 at
-    // 2x is fewer pixels than a laptop at 1.25x, and at 1.25x a 3x phone showed every can soft) and 1.5x on larger ones.
-    // It was 1.75x on phones: 2x once cost them scroll frame rate when Lenis drove touch. The frame-rate governor steps
-    // down on slow GPUs (phones after one slow second); if phones stutter, this is the first number to lower.
-    const cap = level === 'LOW' ? 1 : level === 'MEDIUM' ? (window.innerWidth < 768 ? 2 : 1.5) : 2;
-    this.setPixelRatio(Math.min(dpr, cap));
+    this.setPixelRatio(this.idealPixelRatio(level));
     this.applyQuality(level);
   }
 
@@ -874,10 +857,10 @@ export class SceneManager {
     surface.uLabelDim.value = isFeatured ? this.data.labelDim : 0;
     const strength = isFeatured ? this.benefitGlowStrength * this.data.labelDim : 0;
     surface.uGlowStrength.value = strength;
-    surface.uCaustic.value = isFeatured ? this.zamzamLight : 0;
+    surface.uCaustic.value = isFeatured ? this.waterOnCan : 0;
     surface.uCausticTime.value = this.lastTime * 0.001;
     if (strength > 0.001) {
-      // in the Zamzam chapter the lit block takes the dawn's gold, not the flavor colour
+      // in the Zamzam chapter the lit block takes gold, not the flavor colour
       surface.uGlowColor.value.copy(this.glowColor).lerp(ZAMZAM_GOLD, this.zamzamLight);
       surface.uGlowRect.value.copy(this.glowRect);
     }
@@ -1094,13 +1077,31 @@ export class SceneManager {
     }
   };
 
+  /** Called when the GPU has taken the 3D away and not given it back: the app shows its still pictures instead. */
+  public onContextGone: (() => void) | null = null;
+  private contextTimer = -1;
+
   private onContextLost = (e: Event) => {
-    e.preventDefault();
+    e.preventDefault(); // asks the browser to hand the context back
     this.contextLost = true;
+    window.clearTimeout(this.contextTimer);
+    this.contextTimer = window.setTimeout(() => this.contextLost && this.onContextGone?.(), 5000);
   };
 
+  /** three uploads geometry, textures and shaders again by itself; the two studios were drawn on the GPU, so redraw them. */
   private onContextRestored = () => {
+    window.clearTimeout(this.contextTimer);
+    const before = this.environments;
+    this.environments = createStudioEnvironments(this.renderer);
+    this.scene.environment = this.environments.studio.texture;
+    this.scene.traverse((object) => {
+      const material = (object as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (material && !Array.isArray(material) && material.envMap === before.metal.texture) material.envMap = this.environments.metal.texture;
+    });
+    before.studio.dispose();
+    before.metal.dispose();
     this.contextLost = false;
+    this.lastTime = performance.now();
   };
 
   private bindEvents() {
@@ -1124,11 +1125,13 @@ export class SceneManager {
    */
   public setRoute(mode: 'HOME' | 'PRODUCT' | 'PAGE' | 'MIX', productSlug?: string) {
     const previous = this.routeMode;
+    // from one flavor to another on the product page: the can changes in place, and a chosen pack stays chosen
+    if (mode === 'PRODUCT' && previous === 'PRODUCT' && this.routeSet && this.switchFlavor(productSlug)) return;
     // the scene starts in HOME mode and draws a frame while it is built: only an explicit earlier route counts
     const hadRoute = this.routeSet;
     this.routeMode = mode;
     this.routeSet = true;
-    if (mode === 'HOME' || mode === 'MIX') FLAVORS.forEach((_, index) => void this.labels.ensureAlbedo(index, 0));
+    if (mode === 'HOME' || mode === 'MIX') this.labelled = Promise.all(FLAVORS.map((_, index) => this.labels.ensureAlbedo(index, 0)));
     this.pack?.reset();
     this.stagePackCount = 1;
     if (mode === 'MIX') {
@@ -1141,27 +1144,18 @@ export class SceneManager {
     const index = FLAVORS.findIndex((flavor) => flavor.id === productSlug);
     if (index !== -1) this.activeProductIndex = index;
     this.productViewerRotation = { x: 0, y: 0, targetX: 0, targetY: 0 };
-    this.productViewTurn = { value: 0, target: 0 };
-    this.previewIndex = -1;
+    this.productTurn.value = 0;
+    this.productTurn.target = 0;
+    this.flavorTurn.t = 1;
+    this.flavorTurn.next = -1;
     void this.labels.ensureSurface(this.activeProductIndex);
     // the small level first (preloaded by the page, ~120 KB): the can wears its label at once, then sharpens
-    void this.labels.ensureAlbedo(this.activeProductIndex, 0);
+    this.labelled = this.labels.ensureAlbedo(this.activeProductIndex, 0);
     void this.labels.ensureAlbedo(this.activeProductIndex, 1);
     if (this.wantsDetail4k()) void this.labels.ensureAlbedo(this.activeProductIndex, 2);
 
     // Prefer the can already in focus on the home scene; otherwise the nearest of that flavor.
-    const count = this.cans.length;
-    const featured = ((Math.round(this.carousel.position / this.carousel.spacing) % count) + count) % count;
-    let best = this.activeProductIndex;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    for (let i = this.activeProductIndex; i < count; i += FLAVORS.length) {
-      const distance = Math.min(Math.abs(i - featured), count - Math.abs(i - featured));
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = i;
-      }
-    }
-    this.productCanIndex = best;
+    this.productCanIndex = this.nearestCan(this.activeProductIndex);
 
     const cameFromScene = hadRoute && previous === 'HOME' && this.hasRenderedHome;
     this.cans.forEach((can, i) => {
@@ -1192,29 +1186,66 @@ export class SceneManager {
     this.lastActivityAt = performance.now();
   }
 
-  /**
-   * Swatch preview on the product page: the can wears another flavor's label (and the stage takes its colour) while
-   * its swatch is hovered or focused, with a quick turn as the label changes. null restores the page's flavor.
-   */
-  public previewProductFlavor(slug: string | null) {
-    if (this.routeMode !== 'PRODUCT') return;
-    const index = slug ? FLAVORS.findIndex((flavor) => flavor.id === slug) : this.activeProductIndex;
-    if (index < 0 || index === (this.previewIndex < 0 ? this.activeProductIndex : this.previewIndex)) return;
-    const can = this.cans[this.productCanIndex];
-    const material = (can?.getObjectByName('Shell') as THREE.Mesh | undefined)?.material as THREE.MeshStandardMaterial | undefined;
-    if (!can || !material) return;
-    void this.labels.ensureAlbedo(index, 1);
+  /** The can of a flavor nearest the one in focus on the home ring. */
+  private nearestCan(flavorIndex: number) {
+    const count = this.cans.length;
+    const featured = ((Math.round(this.carousel.position / this.carousel.spacing) % count) + count) % count;
+    let best = flavorIndex;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (let i = flavorIndex; i < count; i += FLAVORS.length) {
+      const distance = Math.min(Math.abs(i - featured), count - Math.abs(i - featured));
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /** Product page: another flavor, same can. False when the flavor is unknown. */
+  private switchFlavor(slug?: string) {
+    const index = FLAVORS.findIndex((flavor) => flavor.id === slug);
+    if (index < 0) return false;
+    const turn = this.flavorTurn;
+    turn.next = index;
     void this.labels.ensureSurface(index);
-    const maps = this.labels.get(index);
-    material.map = maps.albedo;
-    material.metalnessMap = maps.surface;
-    material.roughnessMap = maps.surface;
-    if (!this.cheapCan) material.normalMap = maps.normal;
-    setCanAccent(can, FLAVORS[index].theme.secondary);
-    setCanFinish(can, FLAVORS[index].id);
-    this.previewIndex = index === this.activeProductIndex ? -1 : index;
-    if (!this.reducedMotion) this.productSpin = 4.5;
+    // it starts to turn once the new label is here: it never lands on a blank can
+    this.labelled = this.labels.ensureAlbedo(index, 0).then(() => {
+      if (turn.next !== index) return;
+      this.lastActivityAt = performance.now();
+      if (this.reducedMotion || this.stagePackCount > 1) this.wearNextFlavor();
+      else if (turn.t >= 1) turn.t = 0;
+      void this.labels.ensureAlbedo(index, 1);
+      if (this.wantsDetail4k()) void this.labels.ensureAlbedo(index, 2);
+    });
+    return true;
+  }
+
+  /** Swaps in the can that wears the chosen flavor, exactly where the current one is. */
+  private wearNextFlavor() {
+    const turn = this.flavorTurn;
+    if (turn.next < 0) return;
+    const from = this.routeFrom[this.productCanIndex];
+    this.activeProductIndex = turn.next;
+    this.productCanIndex = this.nearestCan(turn.next);
+    const to = this.routeFrom[this.productCanIndex];
+    if (to !== from) {
+      to.position.copy(from.position);
+      to.quaternion.copy(from.quaternion);
+      to.scale = from.scale;
+      from.scale = 0;
+    }
+    turn.next = -1;
+  }
+
+  /** Steps the flavor turn; returns the extra yaw it adds (one full turn, slow in and slow out). */
+  private stepFlavorTurn(delta: number) {
+    const turn = this.flavorTurn;
+    if (turn.t >= 1) return 0;
+    turn.t = Math.min(1, turn.t + delta / 0.95);
     this.lastActivityAt = performance.now();
+    if (turn.t >= 0.5) this.wearNextFlavor();
+    return turn.t < 1 ? smooth(smooth(turn.t)) * Math.PI * 2 : 0;
   }
 
   public setInitialFlavor(index: number) {
@@ -1249,6 +1280,12 @@ export class SceneManager {
   /** Product page scroll (in viewport heights); on narrow screens the can scrolls away with the hero. */
   public setProductScroll(progress: number) {
     this.productScroll = Math.max(0, progress);
+  }
+
+  /** 0 → 1 as the facts scroll in: the can turns with the page from its front to its facts panel. */
+  public setProductTurn(amount: number) {
+    this.productTurn.target = THREE.MathUtils.clamp(amount, 0, 1);
+    this.lastActivityAt = performance.now();
   }
 
   public setProductExit(amount: number) {
@@ -1301,22 +1338,6 @@ export class SceneManager {
     this.productSpin = THREE.MathUtils.clamp(velocityX * 1000 * 0.01, -12, 12);
   }
 
-  /** Turn the product can to show the front or the back panel, the short way round from wherever it was spun to. */
-  public setProductView(view: 'FRONT' | 'BACK') {
-    if (this.routeMode !== 'PRODUCT') return;
-    this.productSpin = 0;
-    const rotation = this.productViewerRotation;
-    rotation.targetX = 0;
-    const panelCentreU = (LABEL.panels.right[0] + LABEL.panels.right[1]) / 2;
-    const isNarrow = window.innerWidth < 1024;
-    const poseYaw = (isNarrow ? PRODUCT_POSE_NARROW : PRODUCT_POSE).rotY;
-    const base = view === 'BACK' ? (0.5 - panelCentreU) * Math.PI * 2 - poseYaw : 0;
-    const turns = Math.round((rotation.targetY - base) / (Math.PI * 2));
-    const target = base + turns * Math.PI * 2;
-    this.productViewTurn.target += target - rotation.targetY;
-    rotation.targetY = target;
-  }
-
   private onResize = () => {
     if (!this.measureView()) return; // the address bar moved: nothing to reallocate
     const width = this.viewWidth;
@@ -1324,8 +1345,6 @@ export class SceneManager {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
-    this.post?.setSize(width, height);
-    this.stage.resize(width, height);
     // a tablet turned on its side (or a window dragged past 1024 px) takes the other flavor-intro pose
     if (window.innerWidth < 1024 !== this.timelinePhone) {
       this.buildMasterTimeline();
@@ -1411,10 +1430,6 @@ export class SceneManager {
     Object.assign(this.data, this.timelineData);
     this.fx.flash = 0;
     this.fx.burst = 0;
-    this.fx.water = 0;
-    this.canOverride.blend = 0;
-    this.cameraOffset.set(0, 0, 0);
-    this.cameraRollOffset = 0;
     const fo = this.featuredOffset;
     fo.rotX = 0;
     fo.posY = 0;
@@ -1427,27 +1442,47 @@ export class SceneManager {
       fo.posZ += 1.5 * this.pickBlend;
       fo.scale *= 1 + 0.06 * this.pickBlend;
     }
+    this.stepLamps(delta, time);
     this.stepCarousel(delta, now);
     this.stepGlowRect(delta);
     if (this.routeMode === 'HOME') this.moments.forEach((moment) => moment.update(time * 0.001, this));
-    // the air is the same on every 3D route: the dust keeps drifting on the product page too
-    // live sky: refreshed once a minute (the moon and the hour change slowly)
-    if (now - this.skyCheckedAt > 60_000) {
-      this.skyCheckedAt = now;
-      const date = new Date();
-      const tw = twilight(date);
-      this.stageParams.moonPhase = moonPhase(date);
-      this.stageParams.dawn = tw.dawn;
-      this.stageParams.dusk = tw.dusk;
-    }
-
     if (this.routeMode === 'PRODUCT') this.renderProduct(delta, time);
     else if (this.routeMode === 'HOME') this.renderHome(delta, time, now);
-    else if (this.routeMode === 'MIX') this.renderMix(delta, time);
-    else this.renderPage(time);
+    else this.renderMix(delta, time);
   };
 
   /** Critically damped spring: a soft, physical start and stop without a frame-rate dependent snap. */
+  /** The studio's lamps, -1..1 across and up the frame: they swing after the pointer with weight (a critically damped
+      spring, so a flick glides out and settles without a jump or a wobble, at any frame rate). */
+  private readonly lamps = { x: 0, y: 0, vx: 0, vy: 0 };
+
+  /** The lamp's place across the frame, -1..1. */
+  public get lampX() {
+    return this.lamps.x;
+  }
+
+  private stepLamps(delta: number, time: number) {
+    const lamps = this.lamps;
+    if (this.reducedMotion) {
+      studioTurn.value = 0;
+      return;
+    }
+    const targetX = THREE.MathUtils.clamp(this.pointer.x / (window.innerWidth / 2 || 1), -1, 1);
+    const targetY = THREE.MathUtils.clamp(this.pointer.y / (window.innerHeight / 2 || 1), -1, 1);
+    const dt = Math.min(delta, 0.05);
+    const omega = 4.2; // settles in about a second
+    const decay = Math.exp(-omega * dt);
+    const dx = lamps.x - targetX;
+    const dy = lamps.y - targetY;
+    const tx = (lamps.vx + omega * dx) * dt;
+    const ty = (lamps.vy + omega * dy) * dt;
+    lamps.vx = (lamps.vx - omega * tx) * decay;
+    lamps.vy = (lamps.vy - omega * ty) * decay;
+    lamps.x = targetX + (dx + tx) * decay;
+    lamps.y = targetY + (dy + ty) * decay;
+    studioTurn.value = lamps.x * 0.75 + Math.sin(time * 0.00042) * 0.14; // and a slow drift when nobody moves
+  }
+
   private stepCarousel(delta: number, now: number) {
     const springFrequency = 16;
     const springError = this.carousel.position - this.carousel.target;
@@ -1477,22 +1512,6 @@ export class SceneManager {
     void spinT;
   }
 
-  /**
-   * Rebuilds the reflection environment with the flavor's colour gel, once the flavor has settled (a quick run
-   * through the ring rebuilds once, not per can). Skipped on low-power devices, which keep the neutral studio.
-   */
-  private envTimer = -1;
-  private scheduleEnvironment(accent: string) {
-    if (this.isLowPower) return;
-    window.clearTimeout(this.envTimer);
-    this.envTimer = window.setTimeout(() => {
-      if (this.disposed) return;
-      const previous = this.scene.environment;
-      this.scene.environment = createStudioEnvironment(this.renderer, accent);
-      previous?.dispose();
-    }, 450);
-  }
-
   /** Accent colour wave: starts when the focused flavor changes, floods out from the focus can. */
   private updateAccent(flavorIndex: number, time: number) {
     const flavor = FLAVORS[flavorIndex % FLAVORS.length];
@@ -1505,7 +1524,6 @@ export class SceneManager {
       this.accentTo.set(flavor.theme.secondary);
       this.wipeStart = time;
     }
-    if (flavorIndex !== this.lastAccentIndex) this.scheduleEnvironment(flavor.theme.secondary);
     this.lastAccentIndex = flavorIndex;
     const wipeT = Math.min(1, Math.max(0, (time - this.wipeStart) / (this.reducedMotion ? 1 : 1400)));
     this.stageParams.wipe = wipeT >= 1 ? 1 : 1 - (1 - wipeT) ** 3;
@@ -1523,18 +1541,18 @@ export class SceneManager {
     // Phones are too narrow for the sideways orbit: keep the camera centred there.
     const lateral = isMobile ? 0 : 1;
     this.camera.position.set(
-      this.data.camPosX * lateral + this.cameraOffset.x,
-      this.data.camPosY + this.cameraOffset.y,
+      this.data.camPosX * lateral,
+      this.data.camPosY,
       // phones pull back for the ring and come in for a single can; blended, not stepped at wave 0.5 (the step
       // lunged the camera 4.5 units in one frame mid-transition, ballooning the can)
-      (isMobile ? this.data.camPosZ + 2 + 4.5 * THREE.MathUtils.smoothstep(this.data.wave, 0.2, 0.8) : this.data.camPosZ) + this.cameraOffset.z + this.ringDolly
+      (isMobile ? this.data.camPosZ + 2 + 4.5 * THREE.MathUtils.smoothstep(this.data.wave, 0.2, 0.8) : this.data.camPosZ) + this.ringDolly
     );
     // A whisper of idle sway keeps the camera alive without ever reading as motion.
     const sway = this.reducedMotion ? 0 : 1;
     this.camera.rotation.set(
       this.data.camRotX + Math.sin(time * 0.00031) * 0.0035 * sway,
       this.data.camRotY * lateral + Math.cos(time * 0.00027) * 0.004 * sway,
-      this.data.camRotZ + this.cameraRollOffset
+      this.data.camRotZ
     );
   }
 
@@ -1545,22 +1563,12 @@ export class SceneManager {
     p.time = time * 0.001;
     p.aspect = this.camera.aspect;
     p.horizon = THREE.MathUtils.clamp(0.5 - (0.5 * Math.tan(this.camera.rotation.x)) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), 0.05, 0.95);
-    p.camX = this.camera.position.x;
-    p.camY = this.camera.position.y;
-    p.scroll = this.sectionPosition;
-    p.moon = d.moon;
+
     p.field = d.field;
     p.studio = d.studio;
-    p.mountains = d.mountains;
-    // the colour field is a clean studio gradient: no night mist drawn over it
-    const clear = 1 - THREE.MathUtils.clamp(d.field + d.studio, 0, 1);
-    p.mist = (0.6 + 0.4 * d.mistFg) * clear;
-    p.mistFg = d.mistFg * (this.quality === 'HIGH' ? 1 : 0.7) * clear;
     p.glow = d.glow;
-    p.stars = d.stars;
     p.flash = this.fx.flash;
     p.burst = this.fx.burst;
-    p.water = this.fx.water;
     p.burstPos.copy(this.fx.burstPos);
     if (focus) {
       this.camera.updateMatrixWorld();
@@ -1569,19 +1577,10 @@ export class SceneManager {
       p.glowPos.copy(this.focusScreen);
     }
     this.stage.update(p);
-    this.stage.renderBackdrop();
   }
 
-  private renderScene(time: number) {
-    this.updateRimGlints();
-    if (this.post) this.post.render(time * 0.001);
-    else this.renderer.render(this.scene, this.camera);
-  }
-
-  /** Plain pages (bag, checkout, story, 404): the night stage only, redrawn at a relaxed pace. */
-  private pageFrame = 0;
   private ensurePack() {
-    return (this.pack ??= new PackDisplay(this.scene, FLAVORS.length, this.cheapCan, this.metalEnv));
+    return (this.pack ??= new PackDisplay(this.scene, FLAVORS.length, this.cheapCan, this.environments.metal.texture));
   }
 
   /** Mix your pack: the size (6, 12 or 24) and each slot's flavor slug (null for an empty slot). */
@@ -1613,13 +1612,16 @@ export class SceneManager {
   private renderMix(delta: number, time: number) {
     this.cans.forEach((can) => (can.visible = false));
     this.reflections?.hideAll();
-    Object.assign(this.data, { camRotX: 0.04, camRotY: 0, camRotZ: 0, floorY: -3.4, reflect: 0, mountains: 0, moon: 0, mistFg: 0.2, glow: 1, stars: 0, wave: 0, swirl: 0, labelDim: 0, field: 0, studio: 1 });
+    Object.assign(this.data, { camRotX: 0.04, camRotY: 0, camRotZ: 0, floorY: -3.4, reflect: 0, glow: 1, wave: 0, swirl: 0, labelDim: 0, field: 0, studio: 1 });
     this.camera.fov = PRODUCT_CAMERA.fov;
     this.camera.updateProjectionMatrix();
     this.camera.position.set(PRODUCT_CAMERA.x, PRODUCT_CAMERA.y, PRODUCT_CAMERA.z);
     this.camera.rotation.set(this.data.camRotX, 0, 0);
     this.updateAccent(this.carousel.getIndex(), time);
-    this.baseFill.intensity = 0.18;
+    this.baseFill.intensity = 0.1;
+    this.keyLight.intensity = 1.05;
+    this.fillLight.intensity = 0.18;
+    this.flashLight.intensity = 0;
 
     const pack = this.ensurePack();
     FLAVORS.forEach((_, index) => pack.setFlavorLabel(index, this.labels.get(index)));
@@ -1636,26 +1638,13 @@ export class SceneManager {
     const y = (height / 2 - (box.top + box.height / 2)) * unitsPerPx + Math.tan(this.data.camRotX) * PRODUCT_CAMERA.z;
     const sway = this.reducedMotion ? 0 : Math.sin(time * 0.0005) * 0.08;
     pack.place(x, y, 0, sway, 0, box.width * unitsPerPx * 0.9, box.height * unitsPerPx * 0.9);
-    this.keyLight.position.set(x - 4.2, y + 4.6, 3.6);
+    this.keyLight.position.set(x - 4.2 + this.lamps.x * 6, y + 4.6 - this.lamps.y * 3, 3.6);
     this.keyLight.target.position.set(x, y, 0);
     this.keyLight.target.updateMatrixWorld();
 
+    this.stageParams.glowPos.set((box.left + box.width / 2) / window.innerWidth, 1 - (box.top + box.height / 2) / height);
     this.updateStage(time, null);
-    this.post?.setFocus(0.5, 0.5, 0);
-    this.renderScene(time);
-  }
-
-  private renderPage(time: number) {
-    this.pageFrame += 1;
-    if (this.pageFrame % 2 === 1) return;
-    this.cans.forEach((can) => (can.visible = false));
-    this.reflections?.hideAll();
-    Object.assign(this.data, { camPosX: 0, camPosY: 0, camPosZ: 29, camRotX: 0.04, camRotY: 0, camRotZ: 0, mountains: 0.55, moon: 0.7, mistFg: 0.5, glow: 0, stars: 0.8, field: 0, studio: 0 });
-    this.applyCamera(false, time);
-    this.updateAccent(this.carousel.getIndex(), time);
-    this.updateStage(time, null);
-    this.post?.setFocus(0.5, 0.5, 0);
-    this.renderScene(time);
+    this.renderer.render(this.scene, this.camera);
   }
 
   private renderHome(delta: number, time: number, now: number) {
@@ -1672,9 +1661,9 @@ export class SceneManager {
     this.benefitGlowStrength += (glowTarget - this.benefitGlowStrength) * damp(MOTION_RATE.emphasize, delta);
 
     // a dim lift for the can bottoms the ring shows (at up to 0.9 every base read as bright white rings)
-    // (the Zamzam chapter turns it into the gold light thrown up from the water)
-    this.baseFill.intensity = 0.06 + 0.2 * this.data.wave + 1.1 * this.zamzamLight;
-    this.baseFill.color.setHex(SCENE_COLOR.baseFill).lerp(ZAMZAM_GOLD, this.zamzamLight);
+    // (the Zamzam chapter turns it into pale light thrown back by the water)
+    this.baseFill.intensity = 0.06 + 0.2 * this.data.wave + 0.7 * this.zamzamLight;
+    this.baseFill.color.setHex(SCENE_COLOR.baseFill).lerp(this.glowColor, 0.45).lerp(WATER_LIGHT, this.zamzamLight); // the flavor's light, bounced off the floor
     // Benefit chapters: a stronger front light so the active label block reads sharp and bright.
     this.keyLight.intensity = 1.05 + 0.6 * this.data.labelDim; // a real key on the featured can in every scene
     this.fillLight.intensity = 0.18 + 0.5 * this.data.labelDim;
@@ -1708,9 +1697,8 @@ export class SceneManager {
     }
 
     // Key light follows the featured can so its top rim always catches the hot specular.
-    const pointerX = this.reducedMotion ? 0 : this.pointer.smoothX / (window.innerWidth / 2);
-    const pointerY = this.reducedMotion ? 0 : this.pointer.smoothY / (window.innerHeight / 2);
-    this.keyLight.position.set(this.data.canPosX - 4.2 + pointerX * 3, this.data.canPosY + 4.6 - pointerY * 2, this.data.canPosZ + 3.6);
+    const { x: pointerX, y: pointerY } = this.lamps;
+    this.keyLight.position.set(this.data.canPosX - 4.2 + pointerX * 6, this.data.canPosY + 4.6 - pointerY * 3, this.data.canPosZ + 3.6);
     this.keyLight.target.position.set(this.data.canPosX, this.data.canPosY, this.data.canPosZ);
     this.keyLight.target.updateMatrixWorld();
 
@@ -1724,16 +1712,7 @@ export class SceneManager {
     this.reflections?.update(this.cans, this.data.floorY, this.data.reflect, this.reducedMotion);
     const focus = this.cans[this.featuredCanIndex()] ?? this.cans[0];
     this.updateStage(time, focus);
-    // Lens focus: the ring's back cans fall softly out of focus, single-can scenes keep only a whisper of it, the
-    // finale row stays sharp. (a strong blur read as low-quality cans: the ring keeps only a gentle depth cue; the
-    // fast-scroll blur and cinema bars are gone: the reference keeps the frame open and sharp while scrolling)
-    // (the ring's depth blur is light: blurred side cans read as low-resolution labels, the reference keeps them sharp)
-    // Benefit close-ups (labelDim) take none: the can fills the frame and its label text must read crisp edge to edge.
-    // The single-can chapters take none either: there the can fills the frame, and the blur softened its label text
-    // away from the centre (measured: the small print was visibly crisper with the pass off).
-    const lens = 0.12 * this.data.wave * (1 - this.data.labelDim);
-    this.post?.setFocus(this.focusScreen.x, this.focusScreen.y, lens * (1 - 0.8 * this.pickBlend));
-    this.renderScene(time);
+    this.renderer.render(this.scene, this.camera);
   }
 
   /**
@@ -1754,64 +1733,6 @@ export class SceneManager {
   }
 
   /** Positions every can for the current timeline state: hero ring, single feature or finale lineup. */
-  /**
-   * The hot highlight on a lit can's top rim, as on the reference (which gets it from bloom; ours has none, it blew the
-   * ends' small highlights into white squares). One small additive sprite per can, on the rim point highest on screen,
-   * faded with the can's own light, so dark side cans have none (and the line-up takes none: see below). Small and tight: at 1.5 can-widths it read as a ball
-   * of fog. Runs after every layout (home, product), so a highlight never outlives its can.
-   */
-  private readonly rimGlints: THREE.Sprite[] = [];
-  private rimGlintMap: THREE.Texture | null = null;
-  private readonly glintPoint = new THREE.Vector3();
-  private readonly glintAim = new THREE.Vector3();
-  private updateRimGlints() {
-    // strongest on a single can, quieter across the ring, none in the line-up: there the back row's highlights showed
-    // above the front row as loose blobs of fog
-    const chapter = (0.8 - 0.3 * this.data.wave) * (1 - this.data.swirl) * (1 - 0.5 * this.data.labelDim);
-    this.cans.forEach((can, i) => {
-      const focus = (can.userData.focus as number | undefined) ?? 0;
-      const strength = can.visible ? chapter * focus * focus : 0;
-      let glint = this.rimGlints[i];
-      if (strength < 0.03) {
-        if (glint) glint.visible = false;
-        return;
-      }
-      if (!glint) {
-        if (!this.rimGlintMap) {
-          const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = 128;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-            glow.addColorStop(0, 'rgba(255,255,255,1)');
-            glow.addColorStop(0.1, 'rgba(255,255,255,0.7)');
-            glow.addColorStop(0.3, 'rgba(255,255,255,0.12)');
-            glow.addColorStop(1, 'rgba(255,255,255,0)');
-            ctx.fillStyle = glow;
-            ctx.fillRect(0, 0, 128, 128);
-          }
-          this.rimGlintMap = new THREE.CanvasTexture(canvas);
-        }
-        glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.rimGlintMap, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
-        glint.renderOrder = 10;
-        this.rimGlints[i] = glint;
-        this.scene.add(glint);
-      }
-      can.updateMatrixWorld();
-      // the rim point highest on screen (the camera's up), nudged toward the key light so an upright can still has one
-      const aim = this.glintAim.copy(this.keyLight.position).sub(can.position).normalize().multiplyScalar(0.4);
-      const point = can.worldToLocal(this.glintPoint.set(0, 1, 0).applyQuaternion(this.camera.quaternion).add(aim).add(can.position));
-      const reach = Math.hypot(point.x, point.z) || 1;
-      point.set((point.x / reach) * 0.745, CAN.shellHeight / 2 + 0.085, (point.z / reach) * 0.745);
-      can.localToWorld(point);
-      // a can's width toward the camera: in front of its own lid, still behind a can that stands nearer
-      glint.position.copy(point).add(aim.copy(this.camera.position).sub(point).normalize().multiplyScalar(1.7 * can.scale.x));
-      glint.scale.setScalar(0.7 * can.scale.x);
-      glint.material.opacity = Math.min(1, strength);
-      glint.visible = true;
-    });
-  }
-
   private layoutCans(delta: number, time: number, isMobile: boolean) {
     const minX = this.cans.length * -0.5 * this.carousel.spacing;
     const maxX = this.cans.length * 0.5 * this.carousel.spacing;
@@ -1868,7 +1789,6 @@ export class SceneManager {
         can.userData.gloss = SATIN_GLOSS;
         setCanFocus(can, Math.round(Math.max(0.02, (isFeatured ? 1 - s : 0) + s * 0.95) * 100) / 100);
         this.applyLabelState(can, false);
-        this.applyCanOverride(can, i);
         return;
       }
 
@@ -1918,7 +1838,6 @@ export class SceneManager {
         can.position.set(featX, featY + fo.posY, featZ + fo.posZ);
         can.rotation.set(featRotX + fo.rotX, featRotY, featRotZ);
         can.scale.setScalar(featScale * fo.scale);
-        this.applyCanOverride(can, i);
         return;
       }
 
@@ -2090,8 +2009,8 @@ export class SceneManager {
 
       if (this.introStart > -1e8) {
         const rise = this.introProgress(time, stepDist);
-        // Held for the opening: the rest of the ring waits out of frame (and out of the reflections).
-        if (this.introStart === Number.POSITIVE_INFINITY && this.canOverride.index !== i) can.visible = false;
+        // held until the loader leaves
+        if (this.introStart === Number.POSITIVE_INFINITY) can.visible = false;
         canPosY -= (1 - rise) * 7.5;
         canRotY += (1 - rise) * 2.2;
       }
@@ -2105,7 +2024,6 @@ export class SceneManager {
       can.position.set(canPosX, canPosY, canPosZ);
       can.rotation.set(canRotX, canRotY, canRotZ);
       can.scale.setScalar(canScale);
-      this.applyCanOverride(can, i);
     });
 
     // Resonant chime when the pointer crosses onto another can.
@@ -2121,21 +2039,6 @@ export class SceneManager {
       }
     }
     this.cans.forEach((can) => can.updateMatrixWorld(true));
-  }
-
-  private applyCanOverride(can: THREE.Group, index: number) {
-    const o = this.canOverride;
-    if (o.index !== index || o.blend <= 0.001) return;
-    can.visible = true;
-    can.position.lerp(o.position, o.blend);
-    this.overrideEuler.set(
-      THREE.MathUtils.lerp(can.rotation.x, o.rotation.x, o.blend),
-      THREE.MathUtils.lerp(can.rotation.y, o.rotation.y, o.blend),
-      THREE.MathUtils.lerp(can.rotation.z, o.rotation.z, o.blend)
-    );
-    can.rotation.copy(this.overrideEuler);
-    can.scale.setScalar(THREE.MathUtils.lerp(can.scale.x, o.scale, o.blend));
-    setCanFocus(can, 1);
   }
 
   /**
@@ -2162,20 +2065,22 @@ export class SceneManager {
     }
     rotation.x += (rotation.targetX - rotation.x) * viewerBlend;
     rotation.y += (rotation.targetY - rotation.y) * viewerBlend;
-    this.productViewTurn.value += (this.productViewTurn.target - this.productViewTurn.value) * viewerBlend;
+    const scrollTurn = this.productTurn;
+    scrollTurn.value += (scrollTurn.target - scrollTurn.value) * (this.reducedMotion ? 1 : viewerBlend);
+    const facing = smooth(scrollTurn.value);
+    const flavorYaw = this.stepFlavorTurn(delta);
 
     this.routeBlend += (1 - this.routeBlend) * damp(MOTION_RATE.settle, delta);
     const eased = smooth(this.routeBlend);
 
     // Same lens as the home scene so the can keeps its scale while travelling.
-    // product page: the same grey product studio as the home page (no night ridge), the flavor colour pooled at the
-    // floor, and the can standing over its own reflection
+    // The same studio, lamps and metal as the hero, with the can standing over its own reflection.
     const wide = !isNarrow;
     const widePose = PRODUCT_POSE;
     const halfWidth = Math.tan(THREE.MathUtils.degToRad(PRODUCT_CAMERA.fov / 2)) * PRODUCT_CAMERA.z * this.camera.aspect;
     const wideX = (PRODUCT_STAGE_CENTRE * 2 - 1) * halfWidth;
     const canFoot = (CAN.shellHeight / 2 + CAN.bottomHeight) * widePose.scale * 1.02;
-    Object.assign(this.data, { camRotX: 0.04, camRotY: 0, camRotZ: 0, floorY: wide ? widePose.y - canFoot - 0.25 : -3.4, reflect: 0.45, mountains: 0, moon: 0, mistFg: 0.2, glow: 1, stars: 0, wave: 0, swirl: 0, labelDim: 0, field: 0, studio: 1 });
+    Object.assign(this.data, { camRotX: 0.04, camRotY: 0, camRotZ: 0, floorY: wide ? widePose.y - canFoot - 0.25 : -3.4, reflect: 0.45, glow: 1, wave: 0, swirl: 0, labelDim: 0, field: 0, studio: 1 });
     this.camera.fov = PRODUCT_CAMERA.fov;
     this.camera.updateProjectionMatrix();
     this.tmpVector.set(PRODUCT_CAMERA.x, PRODUCT_CAMERA.y, PRODUCT_CAMERA.z);
@@ -2190,22 +2095,31 @@ export class SceneManager {
     // catches the key light from both sides; the old sway was under 2 degrees, which read as a still render.
     const idleYaw = this.reducedMotion ? 0 : Math.sin(time * 0.00052) * 0.19;
     const idleRoll = this.reducedMotion ? 0 : Math.sin(time * 0.0008 + 1.1) * 0.012;
-    this.tmpEuler.set(pose.rotX + rotation.x, pose.rotY + rotation.y + sway + idleYaw, pose.rotZ + idleRoll);
+    const factsYaw = (0.5 - (LABEL.panels.right[0] + LABEL.panels.right[1]) / 2) * Math.PI * 2 - pose.rotY;
+    const leaving = isNarrow ? Math.min(1, this.productScroll) * 0.7 : 0; // phones: it turns away as it scrolls off
+    this.tmpEuler.set(
+      pose.rotX + rotation.x + facing * 0.05,
+      pose.rotY + rotation.y + sway + idleYaw + factsYaw * facing + flavorYaw + leaving,
+      pose.rotZ * (1 - 1.5 * facing) + idleRoll
+    );
     this.tmpQuaternion.setFromEuler(this.tmpEuler);
     const flavor = FLAVORS[this.activeProductIndex];
-    this.updateAccent(this.previewIndex < 0 ? this.activeProductIndex : this.previewIndex, time);
-    // product page: the back light keeps only a touch of the flavor colour (no coloured glow round the can)
-    this.rimTint.copy(this.rimBase).lerp(this.glowColor, 0.2);
+    this.updateAccent(this.activeProductIndex, time);
+    // the hero's lights, to the number (renderHome), so a can looks the same on both pages
+    this.rimTint.copy(this.rimBase).lerp(this.glowColor, 0.25);
     this.rimLight.color.lerp(this.rimTint, damp(MOTION_RATE.reveal, delta));
-    this.keyLight.position.set(pose.x - 4.2, pose.y + 4.6, 3.6);
+    this.keyLight.intensity = 1.05;
+    this.fillLight.intensity = 0.18;
+    this.keyLight.position.set(pose.x - 4.2 + this.lamps.x * 6, pose.y + 4.6 - this.lamps.y * 3, 3.6);
     this.keyLight.target.position.set(pose.x, pose.y, 0);
     this.keyLight.target.updateMatrixWorld();
-    this.baseFill.intensity = 0.18;
+    this.baseFill.intensity = 0.1;
+    this.baseFill.color.setHex(SCENE_COLOR.baseFill).lerp(this.glowColor, 0.45);
 
     // The chosen pack takes the hero can's place once the can has arrived: the can steps out, the pack assembles.
-    // An open label hotspot brings the single can back (its lit label block is what the hotspot points at).
+    // Pointing at a line of the facts brings the single can back (its label lights that line).
     const pack = this.ensurePack();
-    const shownIndex = this.previewIndex < 0 ? this.activeProductIndex : this.previewIndex;
+    const shownIndex = this.activeProductIndex;
     pack.setFlavorLabel(shownIndex, this.labels.get(shownIndex));
     pack.setProductFlavor(shownIndex, FLAVORS[shownIndex].theme.secondary, FLAVORS[shownIndex].name);
     // A pick made with the stage scrolled away (phones: the pack sizes sit below it) waits until the stage is back on
@@ -2213,16 +2127,26 @@ export class SceneManager {
     if (isNarrow ? this.productScroll < 0.35 : this.productExit < 0.2) this.stagePackCount = this.productPackCount;
     pack.update(delta, this.routeBlend > 0.9 && this.benefitGlowIndex < 0 ? this.stagePackCount : 1, this.reducedMotion);
     if (pack.isAnimating) this.lastActivityAt = performance.now();
+    // Packing swings the studio's lamps past the cans, and one more passes over the pack as it closes; a flavor change
+    // gets the same pass over the turning can.
+    if (!this.reducedMotion) studioTurn.value += pack.lightTurn;
+    const pass = pack.closing > 0 && pack.closing < 1 ? pack.closing : this.flavorTurn.t < 1 ? this.flavorTurn.t : 0;
+    this.flashLight.intensity = this.reducedMotion ? 0 : Math.sin(Math.PI * pass) ** 2 * 2;
+    if (this.flashLight.intensity > 0) {
+      this.flashLight.position.set(pose.x - 7 + pass * 14, pose.y + 4, 6);
+      this.flashLight.target.position.set(pose.x, pose.y, 0);
+      this.flashLight.target.updateMatrixWorld();
+    }
     if (pack.group.visible) {
-      // the pack fits between the hotspot dots (left) and the purchase panel (wide) or the screen edge (narrow),
-      // as fractions of the screen width
-      const left = isNarrow ? 0.17 : 0.175;
-      const right = isNarrow ? 0.83 : 0.535;
+      // the pack fits between the screen edge and the purchase panel (wide) or the other edge (narrow), as fractions
+      // of the screen width
+      const left = isNarrow ? 0.06 : 0.055;
+      const right = isNarrow ? 0.94 : 0.515;
       const packX = (left + right - 1) * halfWidth;
       const width = (right - left) * 2 * halfWidth;
       const height = pose.scale * (CAN.shellHeight + CAN.topHeight + CAN.bottomHeight) * (isNarrow ? 0.9 : 0.86);
-      // the pack turns with the visitor's drag, not with the can's front / back panel turns
-      pack.place(packX, pose.y + scrollLift + sway * 2, pose.z, rotation.y - this.productViewTurn.value + sway, rotation.x, width, height);
+      // the pack turns with the visitor's drag, and a little with the scroll
+      pack.place(packX, pose.y + scrollLift + sway * 2, pose.z, rotation.y + sway + facing * 0.55, rotation.x, width, height);
     }
     const hero = smooth(pack.heroPresence);
 
@@ -2236,7 +2160,7 @@ export class SceneManager {
         const fromScale = from.scale || pose.scale * 0.85;
         can.scale.setScalar((fromScale + (pose.scale - fromScale) * eased) * (0.35 + 0.65 * hero));
         setCanFocus(can, 1);
-        // Label hotspots light one benefit block, with the rest of the label dimmed a little.
+        // Pointing at a line of the facts lights its block, with the rest of the label dimmed a little.
         const glowTarget = this.benefitGlowIndex >= 0 ? 1 : 0;
         this.benefitGlowStrength += (glowTarget - this.benefitGlowStrength) * damp(MOTION_RATE.emphasize, delta);
         const surface = getCanSurface(can);
@@ -2259,21 +2183,16 @@ export class SceneManager {
     });
     this.reflections?.update(this.cans, this.data.floorY, this.data.reflect, this.reducedMotion);
     this.updateStage(time, this.cans[this.productCanIndex]);
-    this.post?.setFocus(this.focusScreen.x, this.focusScreen.y, 0.18);
-    this.renderScene(time);
+    this.renderer.render(this.scene, this.camera);
   }
 
   // ───────────────────────── teardown ─────────────────────────
 
   public dispose() {
     this.disposed = true;
-    this.deferredHandles.forEach((handle) => {
-      window.clearTimeout(handle);
-      (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(handle);
-    });
     if (this.reqId) cancelAnimationFrame(this.reqId);
     window.clearTimeout(this.pickTimer);
-    window.clearTimeout(this.envTimer);
+    window.clearTimeout(this.contextTimer);
     this.removeEngagedListeners();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('mousemove', this.onMouseMove);
@@ -2287,14 +2206,11 @@ export class SceneManager {
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.moments.forEach((moment) => moment.dispose());
     this.reflections?.dispose();
-    this.rimGlints.forEach((glint) => glint.material.dispose());
-    this.rimGlintMap?.dispose();
     this.pack?.dispose();
     this.stage.dispose();
-    this.post?.dispose();
     this.labels.dispose();
-    this.scene.environment?.dispose();
-    this.metalEnv?.dispose();
+    this.environments.studio.dispose();
+    this.environments.metal.dispose();
     this.cans.forEach(disposeCanMaterials);
     disposeCanGeometry();
     this.renderer.dispose();

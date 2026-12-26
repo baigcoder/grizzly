@@ -295,8 +295,7 @@
 .flavor-slider {
   position: relative;
   width: var(--layout-slider-width);
-  /* --slider-clear-w (LimitedTeaser.tsx) is only set while the limited-edition card shares the slider's row */
-  max-width: min(calc(100vw - 2 * var(--space-2xl)), var(--slider-clear-w, 100vw));
+  max-width: calc(100vw - 2 * var(--space-2xl));
   height: var(--control-size);
   cursor: pointer;
   touch-action: none;
@@ -366,29 +365,6 @@
 
 .framed {
   position: relative;
-}
-
-.framed::before,
-.framed::after {
-  content: '';
-  position: absolute;
-  width: var(--space-2xs);
-  height: var(--space-2xs);
-  border: 0 solid var(--color-line-strong);
-}
-
-.framed::before {
-  left: calc(-1 * var(--space-sm));
-  top: calc(-1 * var(--space-2xs));
-  border-top-width: var(--border-hairline);
-  border-left-width: var(--border-hairline);
-}
-
-.framed::after {
-  right: calc(-1 * var(--space-2xl));
-  bottom: calc(-1 * var(--space-xs));
-  border-bottom-width: var(--border-hairline);
-  border-right-width: var(--border-hairline);
 }
 
 /* ---------- Flavor intro ---------- */
@@ -497,7 +473,8 @@
   height: var(--control-size-icon);
   border-radius: var(--radius-round);
   border: var(--border-hairline) solid var(--color-line);
-  background: radial-gradient(circle at 50% 35%, var(--color-white-a12), var(--color-black-a40));
+  /* flat on purpose, here and when active: a gradient first drawn mid-scroll cost a 200 ms stall on a first visit */
+  background: var(--color-black-a40);
   color: var(--color-text-muted);
   transition:
     background var(--motion-fast) var(--ease-out),
@@ -524,7 +501,7 @@
 .benefit-rail__button.is-active {
   color: var(--color-text-primary);
   border-color: color-mix(in oklab, var(--color-accent) 70%, var(--color-white));
-  background: radial-gradient(circle at 50% 40%, color-mix(in oklab, var(--color-accent) 55%, var(--color-white)) 0%, var(--color-accent) 45%, var(--color-accent-deep) 100%);
+  background: var(--color-accent);
   box-shadow: var(--shadow-accent-glow);
 }
 
@@ -552,8 +529,8 @@
 
 .faq__title {
   margin-left: calc(var(--layout-text-inset) - var(--layout-gutter));
-  font-size: var(--font-size-4xl);
-  line-height: var(--line-height-giant);
+  font-size: clamp(3rem, 5.6vw, 6rem);
+  line-height: 0.9;
 }
 
 .faq__title .reveal__line + .reveal__line .reveal__unit {
@@ -562,7 +539,7 @@
 
 .faq__list {
   max-width: var(--layout-faq-max);
-  margin: var(--space-5xl) auto 0;
+  margin: var(--space-2xl) auto 0;
 }
 
 .faq-item {
@@ -642,13 +619,7 @@
   text-transform: uppercase;
 }
 
-.newsletter__title-outline {
-  color: transparent;
-  -webkit-text-stroke: max(1.5px, 0.012em) var(--color-white);
-}
-
-/* The range as a fan of cans standing in a pool of light, their lids rising into the headline. Each can glows in
-   its own flavor colour (data-accent sets --color-accent) and lifts under the pointer or keyboard focus. */
+/* The range as a fan of cans standing in a pool of light, their lids just under the headline. Each can lifts under the pointer or keyboard focus. */
 .newsletter__fan {
   position: relative;
   display: flex;
@@ -656,21 +627,10 @@
   align-items: flex-end;
   /* how far each step out from the centre drops a can; it scales with the screen, like the cans */
   --drop: clamp(0.14rem, 0.42vw, 0.34rem);
-  margin: calc(-1 * clamp(0.75rem, 3vw, 2.75rem)) 0 var(--space-lg);
+  margin: var(--space-xl) 0 var(--space-lg);
   /* room for the outermost cans (3.5 steps out, squared) so they never hang over the sign-up copy */
   padding: 0 0 calc(12.25 * var(--drop) + var(--space-md));
   list-style: none;
-}
-
-.newsletter__fan::before {
-  content: '';
-  position: absolute;
-  inset: auto 8% -6% 8%;
-  height: 28%;
-  z-index: -1;
-  background: radial-gradient(50% 50% at 50% 50%, var(--color-white-a30, rgb(255 255 255 / 0.3)), transparent 70%);
-  filter: blur(14px);
-  opacity: 0.5;
 }
 
 .newsletter__fan li {
@@ -694,15 +654,12 @@
 
 .newsletter__fan img {
   display: block;
-  width: clamp(3.3rem, 9.5vw, 8.5rem);
+  width: clamp(2.6rem, min(9.5vw + 1rem, 16.4vw), 8.5rem);
   height: auto;
-  filter: drop-shadow(0 1.2rem 2rem color-mix(in oklab, var(--color-accent) 55%, black));
-  animation: limited-float 5s var(--ease-in-out) calc(var(--i) * 0.35s) infinite alternate;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .newsletter__fan li { transition: none; }
-  .newsletter__fan img { animation: none; }
 }
 
 .newsletter__intro {
@@ -879,11 +836,6 @@
     font-size: var(--font-size-lg);
   }
 
-  .framed::before,
-  .framed::after {
-    display: none;
-  }
-
   .flavor-letters {
     display: none;
   }
@@ -1005,6 +957,7 @@
 
 .halal-seal__latin,
 .halal-seal__caption {
+  white-space: nowrap;
   opacity: 0;
   transition: opacity var(--motion-slow) var(--ease-out);
 }
@@ -1017,6 +970,7 @@
 }
 
 .halal-seal__caption {
+  white-space: nowrap;
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-md);
@@ -1085,9 +1039,8 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-md);
-  letter-spacing: var(--letter-spacing-label);
-  text-transform: uppercase;
   text-align: center;
+  white-space: nowrap;
 }
 
 /* Headlines drift slowly sideways while their section scrolls past (scroll-driven, no JavaScript).
@@ -1147,7 +1100,7 @@
 
 /* Scroll aesthetics: the pinned copy of each chapter drops into place from above, line by line behind a mask, once
    the chapter is in view (the titles drop in per character), then stays. It moves with the scroll's direction of
-   travel for the can (down), never up across it. Transform, clip-path and opacity only. */
+   travel for the can (down), never up across it. Transform and opacity only. */
 .home-section .section-copy {
   --reveal-distance: -105%;
 }
@@ -1156,11 +1109,9 @@
 .home-section .section-copy__text,
 .home-section .section-copy__body,
 .home-section .detail-link--left {
-  clip-path: inset(0 0 100% 0);
   opacity: 0;
   transform: translateY(-0.9em);
   transition:
-    clip-path 900ms var(--ease-out),
     transform 900ms var(--ease-out),
     opacity 600ms var(--ease-out);
 }
@@ -1169,7 +1120,6 @@
 .home-section.is-active .section-copy__text,
 .home-section.is-active .section-copy__body,
 .home-section.is-active .detail-link--left {
-  clip-path: inset(-20% -10% -20% -10%);
   opacity: 1;
   transform: none;
 }
@@ -1184,7 +1134,6 @@
   .home-section .section-copy__text,
   .home-section .section-copy__body,
   .home-section .detail-link--left {
-    clip-path: none;
     opacity: 1;
     transform: none;
     transition: none;
@@ -1250,33 +1199,6 @@
   transition-delay: 120ms, 0s;
 }
 
-/* chapter counter: "01 / 04", the number rolls up as the chapter arrives */
-.benefit-count {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2xs);
-  margin-bottom: var(--space-xs);
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--letter-spacing-label);
-  color: var(--color-text-muted);
-}
-
-.benefit-count__now {
-  display: inline-block;
-  color: var(--color-text-primary);
-  clip-path: inset(0 0 0 0);
-  transform: translateY(100%);
-  opacity: 0;
-  transition: transform 600ms var(--ease-out), opacity 400ms var(--ease-out);
-}
-
-.benefit.is-active .benefit-count__now {
-  transform: none;
-  opacity: 1;
-  transition-delay: 150ms;
-}
-
 /* rail progress: a thin line behind the icons fills from the first chapter to the active one */
 .benefit-rail__list {
   position: relative;
@@ -1325,7 +1247,6 @@
   .home-section .section-copy__body,
   .home-section .detail-link--left {
     transition:
-      clip-path 550ms var(--ease-out),
       transform 550ms var(--ease-out),
       opacity 350ms var(--ease-out);
   }
@@ -1335,32 +1256,34 @@
   .home-section.is-active .section-copy__body { transition-delay: 80ms; }
   .home-section.is-active .detail-link--left { transition-delay: 160ms; }
 
-  .benefit.is-active .benefit-count__now { transition-delay: 0ms; }
 }
 
 @media (max-width: 767px), (max-width: 1199px) and (orientation: portrait) {
-  /* centred at the foot of the screen, as in the reference: tag, title, line, nothing beside them (the chapter's
-     icon is already lit on the rail, so the hex emblem stays a desktop detail) */
+  /* centred at the foot of the screen: tag, title, line, nothing beside them */
   .flavor-intro .section-copy,
   .benefit .section-copy {
     text-align: center;
   }
 
-  .benefit .hex-emblem {
-    display: none;
-  }
-
-  .benefit-count,
   .halal-seal--inline {
     justify-content: center;
+    margin-top: var(--space-sm);
+  }
+
+  .halal-seal--inline .halal-seal__caption {
+    max-width: none;
+  }
+
+  .halal-seal--inline .halal-seal__art {
+    width: calc(var(--size-seal-inline) * 0.7);
   }
 
   /* phones: the copy sits over the can's lower body, so the name stays a heading, not a hero (at 1.5× it covered
      the can). Scoped to .benefit so it outranks the chapter's own rule further down the sheet. */
   .benefit .zamzam-script {
-    margin: 0 auto;
-    font-size: calc(var(--size-hex-emblem) * 0.85);
-    line-height: 1.15;
+    margin: 0 auto var(--space-sm);
+    font-size: calc(var(--size-hex-emblem) * 0.95);
+    line-height: 1.35;
   }
 
   /* pinned copy never scrolls through its view timeline, so the drift would hold the title off centre */
@@ -1386,15 +1309,19 @@
     position: absolute;
     inset: calc(var(--space-3xl) * -1) calc(var(--space-md) * -1) calc(var(--space-2xl) * -1);
     z-index: -1;
-    background: linear-gradient(to bottom, transparent, var(--color-surface-overlay) 45%);
+    background: linear-gradient(to bottom, transparent, var(--color-surface-base) 45%);
     pointer-events: none;
+  }
+
+  /* the name stands higher than a tag does: the dark reaches it sooner */
+  .benefit--zamzam .section-copy::before {
+    background: linear-gradient(to bottom, transparent, var(--color-surface-base) 26%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .flavor-intro .section-copy,
   .benefit .section-copy,
-  .benefit-count__now,
   .benefit-rail__list::after { transition: none; }
 }
 
@@ -1411,15 +1338,14 @@
   opacity: 1;
 }
 
-/* ---------- Zamzam chapter: dawn gold and the name in calligraphy ----------
-   The last benefit leaves the flavor colour for the gold of first light over the water (the scene's rosette and dawn
-   band, moments/zamzamPool.ts). Beside the emblem, زمزم in Amiri, a classical Naskh face, is written in from right
-   to left as the chapter arrives, then a slow sheen of light passes across it. */
+/* ---------- Zamzam chapter: the water, and its name in calligraphy ----------
+   The scroll raises clear water up the frame (moments/zamzamWater.ts). زمزم, in Amiri, a classical Naskh face, stands
+   as an empty steel vessel and fills with gold at the same pace (--fill, useHomeScroll.ts). */
 .benefit--zamzam {
   --color-accent: var(--color-zamzam-gold);
 }
 
-/* the name is the chapter's hero: large, on its own line above the title, with a soft gold glow */
+/* the name is the chapter's hero: large, on its own line above the title */
 .zamzam-script {
   display: block;
   width: max-content;
@@ -1428,30 +1354,24 @@
   font-weight: 700;
   font-size: calc(var(--size-hex-emblem) * 2.1);
   line-height: 1.3;
-  filter: drop-shadow(0 0 1.2rem color-mix(in oklab, var(--color-zamzam-gold) 45%, transparent));
   white-space: nowrap;
-  background: linear-gradient(
-    100deg,
-    var(--color-zamzam-gold-deep) 0%,
-    var(--color-zamzam-gold) 40%,
-    var(--color-zamzam-gold-light) 50%,
-    var(--color-zamzam-gold) 60%,
-    var(--color-zamzam-gold-deep) 100%
-  );
-  background-size: 300% 100%;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
   color: transparent;
-  /* the reveal wipes right to left; its clip reaches 3rem past the box on the other sides, so the gold glow (a filter,
-     clipped with the element) fades out softly instead of printing as a rectangle */
-  clip-path: inset(-3rem -3rem -3rem 100%);
-  transition: clip-path 1600ms var(--ease-out) 250ms;
+  background: linear-gradient(
+    to top,
+    var(--color-zamzam-gold-deep) 12%,
+    var(--color-zamzam-gold) calc(12% + 50% * var(--fill, 1)),
+    var(--color-zamzam-gold-light) calc(12% + 76% * var(--fill, 1)),
+    color-mix(in oklab, var(--color-text-primary) 26%, transparent) calc(13.5% + 76% * var(--fill, 1))
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
 }
 
-.benefit--zamzam.is-active .zamzam-script {
-  clip-path: inset(-3rem -3rem -3rem -3rem);
-  animation: zamzam-sheen 7s linear 1.8s infinite;
+@media (forced-colors: active) {
+  .zamzam-script {
+    color: CanvasText;
+    background: none;
+  }
 }
 
 /* the seal reads in gold here */
@@ -1464,16 +1384,6 @@
 .benefit--zamzam .halal-seal__caption {
   fill: var(--color-zamzam-gold);
   color: var(--color-zamzam-gold);
-}
-
-@keyframes zamzam-sheen {
-  from { background-position: 100% 0; }
-  to { background-position: -50% 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .zamzam-script { transition: none; }
-  .benefit--zamzam.is-active .zamzam-script { animation: none; background-position: 50% 0; }
 }
 
 /* The loop's glide (useSmoothScroll): the newsletter and footer step aside so the can sweeps back into the hero ring
@@ -1509,10 +1419,7 @@ html[data-looping] .home-loop__cue {
 .site-footer__wordmark {
   font-size: clamp(2.6rem, 8vw, 6rem);
   line-height: 0.9;
-  background: linear-gradient(180deg, var(--color-white), color-mix(in oklab, var(--color-white) 35%, transparent));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--color-text-primary); /* solid: gradient-filled text stalled phones for 200 ms as the footer arrived */
 }
 
 .site-footer__claim {
@@ -1524,19 +1431,11 @@ html[data-looping] .home-loop__cue {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-xs);
+  gap: var(--space-3xs) var(--space-lg);
   margin: var(--space-sm) 0 0;
   padding: 0;
+  color: var(--color-text-muted);
   list-style: none;
-}
-
-.site-footer__trust li {
-  padding: var(--space-2xs) var(--space-sm);
-  border: var(--border-hairline) solid color-mix(in oklab, var(--color-accent) 60%, transparent);
-  border-radius: 999px;
-  font-size: var(--font-size-sm);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .site-footer__pages {
@@ -1551,6 +1450,8 @@ html[data-looping] .home-loop__cue {
 .site-footer__page {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--control-size);
   min-height: var(--control-size);
   color: var(--color-text-primary);
   text-decoration: none;
@@ -1619,4 +1520,16 @@ html[data-looping] .home-loop__cue {
   font-size: var(--font-size-sm);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* The pinned copy keeps its own layers for good. Without this the browser gave each line a layer to animate, then folded
+   it back into the page when it came to rest, and that repaint was a visible stall on a first visit. */
+.flavor-intro .section-copy,
+.benefit .section-copy,
+.section-copy .reveal__unit,
+.section-copy .section-copy__text,
+.section-copy .section-copy__body,
+.section-copy .replaced-tag,
+.section-copy .detail-link--left {
+  will-change: transform, opacity;
 }

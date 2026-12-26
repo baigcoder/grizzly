@@ -1,0 +1,116 @@
+# Handoff (December 26, 2026)
+
+Start here if you are picking this project up in a new session or account. It says what the client asked for, where the
+work stands, what is still wrong, and how to check your own changes.
+
+**First message to paste in the new account:**
+
+> Read `docs/HANDOFF.md` and `docs/EXECUTION_PLAN.md` in F:\grizzly-main\grizzly-latest, then continue with the open
+> issues in order. Measure before and after each fix, and show me the result in the browser.
+
+## 1. Where things stand
+
+- Branch `claude/redesign-2026-12`, cut from the live code (`ea91b28`).
+- The work is committed on that branch, on this computer only. **It is not pushed to GitHub**, so another computer does not
+  have it yet. Run `git status` first, and commit or keep any changes you find before switching branches.
+- The live site (https://grizzly-new.vercel.app) is still the old version.
+- Every page is redesigned: home, product, shop, mix, limited, halal, about, stores, privacy, bag, checkout, 404, menu.
+- Last checks on December 26: lint and types clean, 40 of 40 unit tests, all 122 browser tests passing. One browser test
+  was corrected after the full run, and only the affected tests were run again after the last small fix.
+
+## 2. What the client wants (their requests, in short)
+
+1. As good as https://www.ciaoenergy.com: sharp, smooth, professional. Match how it moves and is lit. **Do not copy its
+   look, parts, text or files.**
+2. A can that looks like real metal, with reflections, under a light that moves in real time.
+3. A good hero background and smooth light movement.
+4. The same scroll feel everywhere, and a packing animation on the product page lit like the hero.
+5. The menu pages in the same look.
+6. Phones: nothing overlaps, and swiping feels right.
+7. A new idea for the Zamzam section, driven by scrolling (now: water rises around the can).
+8. Compressed images with no visible loss, and no stutter. Always compare before and now.
+
+## 3. Open issues, most important first
+
+| # | Issue | What is known | Where to start |
+|---|---|---|---|
+| 1 | Not tried on a real phone, or in Safari or Firefox | Everything was checked in Chrome on one Windows laptop; "phone" was simulated | A real iPhone and Android phone: hero swipe, chapters, product turn, mix |
+| 2 | Page ready takes 4.1 to 5 s (target 3 s) | The loader itself stays at least 1.6 s (`MIN_LOADER_MS`, `App.tsx`) | `scripts/qa/profile.mjs`, then `warmUp()` in `sceneManager.ts` |
+| 3 | The page freezes 0.8 to 1.6 s under the loader (target 0.5 s; 2.1 s seen with other work running) | The page waits for its GPU context while the browser starts its graphics. Under 0.5 s when the browser was already open | `App.tsx` (`isSceneBuilt`), `loader.css` |
+| 4 | Swiping between flavors in the phone hero drops frames | Slowest 5% of frames take 33 ms, everywhere else 17 ms | `scripts/qa/swipe.mjs`; the hero draws the most cans at once |
+| 5 | One 50 to 70 ms hitch between the flavor and first benefit chapters (section 2.6) | Not the 3D programs or textures: those counts do not change there | `scripts/qa/trace.mjs`, `scripts/qa/cold.mjs` |
+| 6 | Home still downloads 3.5 MB (phone) to 4.1 MB (desktop) | About 2.4 to 3 MB of it is can labels | `labelTextures.ts`, `streamLabels()` in `sceneManager.ts` |
+| 7 | The phone product page is 96 KB heavier than before | It shows all eight flavors as pictures | `ProductDetailPage.tsx`, flavor row |
+| 8 | Flavor links on the product page are 42 px wide on a 360 px screen (rule: 44) | Height is fine | `scripts/qa/audit.mjs` |
+| 9 | A can picture once showed its light before the can on the phone shop | Seen in one screenshot, never reproduced. The likely cause is fixed (`decoding="sync"` in `LitCan.tsx`) | Watch for it |
+
+## 4. Waiting for the owner (do not invent these)
+
+- Checkout sends orders nowhere, and the newsletter form stores nothing. Both need a real service.
+- Prices are placeholders, and the site says so on purpose.
+- www.grizzlyenergy.pk was not connected to any website, but the site names it as its main address.
+- Missing: founder photo, halal certifier, full ingredient list, caffeine amount, list of stores.
+
+## 5. Run it
+
+```powershell
+npm run dev
+```
+
+For a real check, build and serve the finished version (http://localhost:4173):
+
+```powershell
+npm run build
+```
+
+```powershell
+npx vite preview --port 4173 --strictPort
+```
+
+Do not rebuild while tests or measurements are using that address: they read the same `dist` folder.
+
+## 6. Check your work
+
+Always: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`. Then, with the build served on 4173:
+
+| Question | Command |
+|---|---|
+| Do the browser tests pass? (about 6 minutes; split it by file name if needed) | `npx playwright test -c scripts/qa/playwright.gpu.config.mjs` |
+| How fast is it? | `node scripts/qa/measure.mjs http://localhost:4173 .tmp/desktop 1440 900 1`, and `.tmp/phone 390 844 3` |
+| Where does it stutter on a first visit? | `node scripts/qa/cold.mjs http://localhost:4173 1440 900 6` |
+| Do phone swipes work, and are they smooth? | `node scripts/qa/swipe.mjs http://localhost:4173` |
+| Does anything overlap? | `node scripts/qa/audit.mjs http://localhost:4173 390 844` (also 360, 768, 1024) |
+| How heavy is each page? | `node scripts/qa/bytes.mjs http://localhost:4173 m` |
+| How does it look? | `node scripts/qa/look.mjs http://localhost:4173 .tmp/home "0,1,2,5,7"` and `node scripts/qa/pages.mjs http://localhost:4173 .tmp/pages m` |
+
+Make the `.tmp` folder first; git ignores it. Look at the screenshots, not only the numbers.
+
+To compare with the old site, build commit `ea91b28` in another folder and serve it on another port. It needs its own
+copy of the code, so check the disk space first.
+
+## 7. How the new parts fit together
+
+- `src/webgl/sceneManager.ts`: the one 3D scene behind every page. `tone.ts` colour, `stage.ts` studio backdrop,
+  `studioEnv.ts` reflections, `liveLight.ts` the moving lamp, `packDisplay.ts` packs, `moments/zamzamWater.ts` water.
+- `src/App.tsx`: routes, and the loading order. The 3D takes its GPU context first; then the page's text is drawn once,
+  invisibly, under the loader while the 3D materials compile.
+- `src/components/LitCan.tsx`, `CanShot.tsx` and `src/hooks/useLamp.ts`: can pictures on the plain pages, lit by the same
+  moving light. The pictures come from `scripts/build-thumbs.mjs`; raise `ART_VERSION` when they change.
+- `src/styles/pages.css`: the plain pages. `home.css`, `shop.css`, `chrome.css`, `loader.css`: what their names say.
+
+## 8. Learned the hard way
+
+- **A gradient that first appears mid-scroll stalls a first visit by about 200 ms.** Use a flat colour, or have it drawn
+  under the loader (end of `loader.css`).
+- **Test stutter in a fresh browser every time.** A second run in the same browser hides it.
+- Never draw a 3D frame before its materials are compiled. That was the old eight-second freeze.
+- Measure alone. Another heavy program changes the numbers.
+- If git says "dubious ownership", put `-c safe.directory=F:/grizzly-main/grizzly-latest` after `git` in that command.
+- Drive F: had about 1 GB free. Keep large temporary files on C:.
+
+## 9. Which documents to trust
+
+1. The project rules, in this order: `RULES.md`, `AGENTS.md`, `PRD.md`, `ARCHITECTUE.md`, `DESIGN.md`. They still say
+   "Ciao Energy" in places; the brand is Grizzly Energy.
+2. This file, then `EXECUTION_PLAN.md` (what was replaced, results) and `REDESIGN_PLAN.md` (design direction).
+3. `SITE_FIX_PLAN.md` is the audit of the old site. The other reports in `docs/` describe older versions.

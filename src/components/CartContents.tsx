@@ -1,9 +1,11 @@
 import React, { useId, useState } from 'react';
-import { formatPrice, getProductBySlug, getProductThumbUrl, PLACEHOLDER_PRICING, PRODUCTS } from '../data/products';
+import { formatPrice, getProductBySlug, PLACEHOLDER_PRICING } from '../data/products';
 import { MIX_SLUG, useCart } from '../store/cart';
 import { QuantityStepper } from './QuantityStepper';
 import { ButtonLabel } from './ButtonLabel';
 import { CanTop } from './CanTop';
+import { CanRow } from './LitCan';
+import { CanShot } from './CanShot';
 
 interface CartContentsProps {
   onNavigate: (url: string) => void;
@@ -56,34 +58,18 @@ export const CartContents: React.FC<CartContentsProps> = ({ onNavigate, headingI
 
       {items.length === 0 ? (
         <div className="bag__empty">
-          {/* the range, fanned out: each can opens its flavor */}
-          <ul className="bag__empty-cans">
-            {PRODUCTS.map((product, index) => (
-              <li key={product.slug} style={{ '--i': index - (PRODUCTS.length - 1) / 2 } as React.CSSProperties}>
-                <a
-                  href={`/products/${product.slug}`}
-                  aria-label={product.name}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    onNavigate(`/products/${product.slug}`);
-                  }}
-                >
-                  <img src={getProductThumbUrl(product)} alt="" width={187} height={491} loading="lazy" decoding="async" />
-                </a>
-              </li>
-            ))}
-          </ul>
           <p className="bag__empty-title">Your bag is empty.</p>
           <p className="bag__empty-text">Pick a flavor to get started.</p>
+          <CanRow onNavigate={onNavigate} />
           <a
             className="button-primary"
-            href="/#gamme"
+            href="/shop"
             onClick={(event) => {
               event.preventDefault();
-              onNavigate('/#gamme');
+              onNavigate('/shop');
             }}
           >
-            <ButtonLabel>Explore the range</ButtonLabel>
+            <ButtonLabel>Shop the range</ButtonLabel>
           </a>
         </div>
       ) : (
@@ -120,7 +106,7 @@ export const CartContents: React.FC<CartContentsProps> = ({ onNavigate, headingI
                       ))}
                     </span>
                   ) : (
-                    <img className="bag-item__image" src={getProductThumbUrl({ slug: item.productSlug })} alt="" width="54" height="96" />
+                    <CanShot className="bag-item__image" slug={item.productSlug} sizes="3.5rem" />
                   )}
                   <div className="bag-item__body">
                     {product ? (
@@ -234,7 +220,7 @@ export const CartContents: React.FC<CartContentsProps> = ({ onNavigate, headingI
                       ))}
                     </span>
                   ) : (
-                    <img className="saved__image" src={getProductThumbUrl({ slug: item.productSlug })} alt="" width="32" height="56" />
+                    <CanShot className="saved__image" slug={item.productSlug} sizes="2rem" />
                   )}
                   <span className="saved__name">
                     {name}

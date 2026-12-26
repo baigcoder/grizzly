@@ -10,7 +10,7 @@ import { watchStall } from './stallWatch';
  *   0 = 1k  (ETC1S, ~120 KB)  every can, from the first frame
  *   1 = 2k  (UASTC, ~1.2 MB)  the focused can and its neighbours; phones take the 2k ETC1S level (~340 KB)
  *   2 = 4k  (UASTC)           only the can being looked at up close (high tier)
- * plus a 2k surface map (roughness/metalness) and a 2k emboss normal map.
+ * plus a 2k surface map (roughness/metalness) and a 2k emboss normal map, shared by every flavor on the same layout.
  * Compressed textures stay compressed in GPU memory (≈ 17 MB for a 4k label with mips,
  * against 70 MB uncompressed) and are transcoded in workers, not on the main thread.
  * If a .ktx2 file fails to load, the original WebP/PNG is used instead. The Basis transcoder is Emscripten code that
@@ -21,6 +21,13 @@ import { watchStall } from './stallWatch';
 export type LabelMaps = { albedo: THREE.Texture; surface: THREE.Texture; normal: THREE.Texture; lod: number; surfaceReady: boolean };
 
 const BASE = '/textures/grizzly';
+/**
+ * The surface and emboss maps describe the label's layout, not its colour. Six flavors are printed on one layout and
+ * the two concept labels on another, so there are two sets, each downloaded, transcoded and kept in GPU memory once.
+ * (Every flavor used to load its own copy of the same pixels: about 3 MB and 14 textures for nothing.)
+ */
+const CONCEPT_LAYOUT = new Set(['falsa-frost', 'cold-coffee']);
+const layoutOf = (slug: string) => (CONCEPT_LAYOUT.has(slug) ? 'falsa-frost' : 'watermelon');
 /** Responsive time without progress after which a KTX2 load counts as stalled (see loadKtx2). */
 const KTX2_STALL_MS = 6000;
 
@@ -38,6 +45,7 @@ export class LabelTextures {
   private readonly fallbackLoader = new THREE.TextureLoader();
   private readonly maps: LabelMaps[];
   private readonly requested = new Map<string, Promise<void>>();
+  private readonly layouts = new Map<string, Promise<[THREE.Texture, THREE.Texture | null]>>();
   private readonly anisotropy: number;
   private disposed = false;
   /** KTX2 transcoding works here; set false for good once it is blocked or stalls, so later loads skip it. */
@@ -104,10 +112,7 @@ export class LabelTextures {
     const pending = this.requested.get(key);
     if (pending) return pending;
     const slug = FLAVORS[index].id;
-    const promise = Promise.all([
-      this.loadTexture(versioned(`${BASE}/ktx2/${slug}-surface.ktx2`), versioned(`${BASE}/${slug}-surface.png`), false),
-      this.loadNormals ? this.loadTexture(versioned(`${BASE}/ktx2/${slug}-normal.ktx2`), versioned(`${BASE}/${slug}-normal.png`), false) : Promise.resolve(null),
-    ])
+    const promise = this.loadLayout(layoutOf(slug))
       .then(([surface, normal]) => {
         if (this.disposed) {
           surface.dispose();
@@ -127,6 +132,20 @@ export class LabelTextures {
       .catch((error) => console.warn(`[Grizzly] label surface ${slug} failed`, error));
     this.requested.set(key, promise);
     return promise;
+  }
+
+  private loadLayout(source: string) {
+    let maps = this.layouts.get(source);
+    if (!maps) {
+      const url = `${BASE}/ktx2/${source}`;
+      const original = `${BASE}/${source}`;
+      maps = Promise.all([
+        this.loadTexture(versioned(`${url}-surface.ktx2`), versioned(`${original}-surface.png`), false),
+        this.loadNormals ? this.loadTexture(versioned(`${url}-normal.ktx2`), versioned(`${original}-normal.png`), false) : null,
+      ]);
+      this.layouts.set(source, maps);
+    }
+    return maps;
   }
 
   /** Drops the 4k level of a flavor (keeps 2k) to bound GPU memory. */

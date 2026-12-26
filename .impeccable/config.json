@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-25T23:54:17.203Z",
+        "reason": "project design system: DESIGN.md names Geist as the body font; line predates this session (in git HEAD)"
+      }
+    ]
+  }
+}

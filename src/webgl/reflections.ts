@@ -65,7 +65,6 @@ export class FloorReflections {
     this.shellMaterials.forEach((material, i) => {
       if (i % FLAVORS.length !== flavorIndex) return;
       material.map = texture;
-      material.needsUpdate = true;
     });
   }
 

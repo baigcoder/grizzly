@@ -3,10 +3,10 @@ import { FLAVORS } from '../data/flavors';
 import { PACK_OPTIONS, formatPrice, PLACEHOLDER_PRICING } from '../data/products';
 import { useCart } from '../store/cart';
 import { CanTop } from './CanTop';
+import { LitCan } from './LitCan';
 import { ButtonLabel } from './ButtonLabel';
-import { flyBetween, flyToBag } from './flyToBag';
+import { flyBetween, flyToBag, shownShot } from './flyToBag';
 import { audioManager } from '../audio/audioManager';
-import { versioned } from '../data/assetVersion';
 
 interface PackBuilderProps {
   onNavigate: (url: string) => void;
@@ -60,7 +60,7 @@ export const PackBuilder: React.FC<PackBuilderProps> = ({ onNavigate, show3d = f
     if (index < 0) return;
     const well = slotRefs.current[index];
     // (with the 3D pack the can drops into the real pack instead of a flat image flying across the page)
-    if (from && well && !show3d) flyBetween(versioned(`/products/thumbs/${slug}.webp`), from, well, { duration: 560, endScale: 0.55, fade: true, lift: 90 });
+    if (from && well && !show3d) flyBetween(shownShot(slug), from, well, { duration: 560, endScale: 0.55, fade: true, lift: 90 });
     setSlots((previous) => {
       const next = [...previous];
       next[index] = slug;
@@ -91,14 +91,14 @@ export const PackBuilder: React.FC<PackBuilderProps> = ({ onNavigate, show3d = f
     }
     setState('added');
     audioManager.play('open');
-    flyToBag(versioned(`/products/thumbs/${mix[0].slug}.webp`), event.currentTarget);
+    flyToBag(shownShot(mix[0].slug), event.currentTarget);
     setSlots(Array(pack.count).fill(null));
   };
 
   return (
     <section className={`builder ${show3d ? 'builder--3d' : ''}`} aria-labelledby="builder-title">
       <h1 id="builder-title" className="display builder__title">Mix your pack</h1>
-      <p className="builder__lead">Choose a size, then fill every slot with the flavors you want.</p>
+      <p className="builder__lead">Choose a size, then fill it with any flavors you like.</p>
 
       <fieldset className="builder__sizes">
         <legend className="field-legend">Pack size</legend>
@@ -129,7 +129,7 @@ export const PackBuilder: React.FC<PackBuilderProps> = ({ onNavigate, show3d = f
                   onClick={(event) => place(flavor.id, undefined, event.currentTarget)}
                   aria-label={`Add ${flavor.name}${counts.get(flavor.id) ? `, ${counts.get(flavor.id)} in pack` : ''}`}
                 >
-                  <CanTop slug={flavor.id} size="small" />
+                  <LitCan slug={flavor.id} />
                   <span className="palette-item__name">{flavor.name}</span>
                   {counts.get(flavor.id) ? <span className="palette-item__count" aria-hidden="true">{counts.get(flavor.id)}</span> : null}
                 </button>
@@ -140,18 +140,11 @@ export const PackBuilder: React.FC<PackBuilderProps> = ({ onNavigate, show3d = f
 
         <div className="builder__pack">
           {show3d && (
-            <div className={`builder__stage ${isFull ? 'is-full' : ''} ${filled === 0 ? 'is-empty' : ''}`} ref={onStage} aria-hidden="true">
-              {/* empty pack: three ghost cans and a prompt, gone as the first can lands */}
-              <span className="builder__ghost">
-                {['blue-raspberry', 'mango-fuego', 'strawberry-kiwi'].map((slug, index) => (
-                  <img key={slug} src={versioned(`/products/thumbs/${slug}.webp`)} alt="" width={187} height={491} style={{ '--i': index - 1 } as React.CSSProperties} />
-                ))}
-                <span className="builder__ghost-hint">Tap a flavor to drop it in</span>
-              </span>
-              <span className="builder__stage-label">{isFull ? `${pack.count}-pack ready` : `${filled} / ${pack.count}`}</span>
-            </div>
+            <div className="builder__stage" ref={onStage} aria-hidden="true" />
           )}
-          <p className="field-legend" aria-live="polite">{filled} of {pack.count} filled</p>
+          <p className="builder__count" aria-live="polite">
+            {filled === 0 ? 'Tap a flavor to drop it in' : isFull ? `${pack.count}-pack ready` : `${filled} of ${pack.count} filled`}
+          </p>
           <div className={`carton ${isFull ? 'is-full' : ''}`}>
             <ol className={`builder__slots builder__slots--${pack.count}`} aria-label="Pack slots">
               {slots.map((slot, index) => (
@@ -184,7 +177,6 @@ export const PackBuilder: React.FC<PackBuilderProps> = ({ onNavigate, show3d = f
                 </li>
               ))}
             </ol>
-            <span className="carton__band" aria-hidden="true">{pack.count}-pack ready</span>
           </div>
         </div>
       </div>

@@ -1,20 +1,13 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { ABOUT_PAGE, BRAND, BADGES, isTodo, publicText } from '../data/brand';
 import { BENEFITS } from '../data/benefits';
-import { PRODUCTS, getProductThumbUrl } from '../data/products';
+import { PRODUCTS } from '../data/products';
 import { BenefitIcon } from './BenefitIcons';
 import { ButtonLabel } from './ButtonLabel';
+import { CanRow } from './LitCan';
+import { useLamp } from '../hooks/useLamp';
 
 const known = (value: string) => (isTodo(value) ? null : value);
-
-/** "Hassan Baig" → "HB": the founder's monogram stands in until a photo is supplied. */
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase())
-    .slice(0, 2)
-    .join('');
 
 /**
  * Our story: who makes Grizzly, who founded it and what goes into every can. Built from confirmed facts only (the
@@ -22,6 +15,8 @@ const initials = (name: string) =>
  * filled in grizzly.json (aboutPage), and until then one quiet note says so instead of empty boxes.
  */
 export const AboutPage: React.FC<{ onNavigate: (url: string) => void }> = ({ onNavigate }) => {
+  const pageRef = useRef<HTMLElement>(null);
+  useLamp(pageRef);
   const { founder } = ABOUT_PAGE;
   const founded = known(ABOUT_PAGE.founded);
   const hometown = known(ABOUT_PAGE.hometown);
@@ -43,16 +38,14 @@ export const AboutPage: React.FC<{ onNavigate: (url: string) => void }> = ({ onN
   ];
 
   return (
-    <article className="about" aria-labelledby="about-title">
+    <article ref={pageRef} className="about" aria-labelledby="about-title">
       <header className="about__hero">
-        <div className="about__art" aria-hidden="true">
-          <img src="/brand/bear-mark.webp" alt="" width="1200" height="1068" decoding="async" />
-        </div>
+        {/* the label's bear in foil, lit by the page's lamp */}
+        <span className="about__bear" aria-hidden="true" />
         <div className="about__intro">
-          <p className="about__eyebrow">{ABOUT_PAGE.title}</p>
           <h1 id="about-title" className="display about__title">
             <span>Made in Pakistan.</span>
-            <span className="about__title-accent">Made wild.</span>
+            <span>Made wild.</span>
           </h1>
           <p className="about__lead">{ABOUT_PAGE.intro}</p>
           {story && <p className="about__story">{story}</p>}
@@ -60,16 +53,10 @@ export const AboutPage: React.FC<{ onNavigate: (url: string) => void }> = ({ onN
       </header>
 
       <section className="about-founder" aria-labelledby="founder-title">
-        <div className="about-founder__portrait">
-          {photo ? (
-            <img src={photo} alt={founder.name} />
-          ) : (
-            <span className="about-founder__monogram" aria-hidden="true">{initials(founder.name)}</span>
-          )}
-        </div>
+        {photo && <img className="about-founder__portrait" src={photo} alt={founder.name} />}
         <div className="about-founder__body">
-          <p className="about__eyebrow">{founder.role}</p>
           <h2 id="founder-title" className="display about-founder__name">{founder.name}</h2>
+          <p className="about-founder__role">{founder.role}</p>
           <p className="about-founder__text">
             {founder.name} founded {BRAND.company.name}, the company behind {BRAND.name}
             {hometown ? `, in ${hometown}` : ''}.
@@ -98,32 +85,18 @@ export const AboutPage: React.FC<{ onNavigate: (url: string) => void }> = ({ onN
         <ul className="about-values__grid">
           {BENEFITS.map((benefit) => (
             <li key={benefit.id} className="about-value">
-              <span className="about-value__icon"><BenefitIcon type={benefit.iconType} size={26} /></span>
+              <span className="about-value__icon"><BenefitIcon type={benefit.iconType} size={24} /></span>
               <h3 className="about-value__title">{benefit.title}</h3>
               <p className="about-value__text">{publicText(benefit.description)}</p>
             </li>
           ))}
         </ul>
-        <ul className="about-values__badges" aria-label="Also">
-          <li>Halal certified</li>
-          {BADGES.map((badge) => (
-            <li key={badge}>{badge}</li>
-          ))}
-        </ul>
+        <p className="about-values__also">{['Halal certified', ...BADGES].join('. ')}.</p>
       </section>
 
       <section className="about-range" aria-labelledby="range-title">
         <h2 id="range-title" className="about__section-title display">The range</h2>
-        <ul className="about-range__cans">
-          {PRODUCTS.map((product) => (
-            <li key={product.slug}>
-              <a href={`/products/${product.slug}`} onClick={go(`/products/${product.slug}`)}>
-                <img src={getProductThumbUrl(product)} alt="" width="187" height="491" loading="lazy" />
-                <span>{product.name}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <CanRow onNavigate={onNavigate} />
       </section>
 
       <section className="about-cta" aria-labelledby="cta-title">
