@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PRODUCTS, PLACEHOLDER_PRICING, formatPrice, type Product } from '../data/products';
 import { BRAND, BADGES } from '../data/brand';
 import { ButtonLabel } from './ButtonLabel';
 import { LitCan } from './LitCan';
 import { flyToBag, shownShot } from './flyToBag';
 import { audioManager } from '../audio/audioManager';
-import { useLamp } from '../hooks/useLamp';
 import { useCart } from '../store/cart';
 import { useLocale } from '../locale';
 
@@ -20,9 +19,7 @@ interface ShopPageProps {
 export const ShopPage: React.FC<ShopPageProps> = ({ onNavigate }) => {
   const { t } = useLocale();
   const { addItem } = useCart();
-  const pageRef = useRef<HTMLElement>(null);
   const [result, setResult] = useState<{ slug: string; ok: boolean } | null>(null);
-  useLamp(pageRef);
 
   useEffect(() => {
     if (!result) return;
@@ -44,7 +41,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ onNavigate }) => {
   };
 
   return (
-    <section ref={pageRef} className="shop-page" aria-labelledby="shop-title">
+    <section className="shop-page" aria-labelledby="shop-title">
       <header className="shop-page__head">
         <h1 id="shop-title" className="display shop-page__title">{t('shopTitle')}</h1>
         <p className="shop-page__lead">

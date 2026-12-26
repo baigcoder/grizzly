@@ -590,7 +590,7 @@ body:has(.loader) {
   color: var(--color-white);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .header-shop {
     display: inline-flex;
   }

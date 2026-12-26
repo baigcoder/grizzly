@@ -1,8 +1,7 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { STORES, COMMERCE, type Store } from '../data/brand';
 import { ButtonLabel } from './ButtonLabel';
 import { CanRow } from './LitCan';
-import { useLamp } from '../hooks/useLamp';
 
 const provinceOf = (store: Store) => COMMERCE.provinces.find((name) => store.address.includes(name)) ?? '';
 
@@ -13,8 +12,6 @@ const provinceOf = (store: Store) => COMMERCE.provinces.find((name) => store.add
  * have a store, with their counts) and one card per store with directions.
  */
 export const StoreLocator: React.FC<{ onNavigate: (url: string) => void; stores?: Store[] }> = ({ onNavigate, stores = STORES }) => {
-  const pageRef = useRef<HTMLElement>(null);
-  useLamp(pageRef);
   const [query, setQuery] = useState('');
   const [province, setProvince] = useState('');
   const searchId = useId();
@@ -45,7 +42,7 @@ export const StoreLocator: React.FC<{ onNavigate: (url: string) => void; stores?
   };
 
   return (
-    <article ref={pageRef} className="stores" aria-labelledby="stores-title">
+    <article className="stores" aria-labelledby="stores-title">
       <header className="stores__hero">
         <h1 id="stores-title" className="display story__title">Find Grizzly</h1>
         <p className="stores__status">

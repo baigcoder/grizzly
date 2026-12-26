@@ -12,18 +12,16 @@ interface LitCanProps {
   sizes?: string;
 }
 
-/** The streak and the reflection are cut from the very file the browser chose, so nothing is downloaded twice.
- *  (Decoded in the same frame as well, or the streak shows for a moment without its can.) */
+/** The reflection is made from the very file the browser chose, so nothing is downloaded twice. */
 const cutToShot = (event: React.SyntheticEvent<HTMLImageElement>) => {
   const image = event.currentTarget;
   image.closest<HTMLElement>('.lit-can')?.style.setProperty('--shot', `url("${image.currentSrc || image.src}")`);
 };
 
-/** A can picture (a render of the 3D can) with the studio light moving over its metal: see useLamp. */
+/** A can picture (a render of the 3D can), with its reflection when it stands on the floor. */
 export const LitCan: React.FC<LitCanProps> = ({ slug, alt = '', floor = false, sizes }) => (
   <span className={`lit-can ${floor ? 'lit-can--floor' : ''}`}>
     <CanShot slug={slug} alt={alt} sizes={sizes} loading="lazy" decoding="sync" draggable={false} onLoad={cutToShot} />
-    <span className="lit-can__light" aria-hidden="true" />
   </span>
 );
 

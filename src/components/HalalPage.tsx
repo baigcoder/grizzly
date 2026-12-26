@@ -1,8 +1,7 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { HALAL_PAGE, BRAND, isTodo } from '../data/brand';
 import { HalalSeal } from './HalalSeal';
 import { CanRow } from './LitCan';
-import { useLamp } from '../hooks/useLamp';
 
 /**
  * Halal and Zamzam: the seal and the facts first, then the range standing in the same light. Only confirmed facts are
@@ -10,8 +9,6 @@ import { useLamp } from '../hooks/useLamp';
  * then one quiet note says so.
  */
 export const HalalPage: React.FC<{ onNavigate: (url: string) => void }> = ({ onNavigate }) => {
-  const pageRef = useRef<HTMLElement>(null);
-  useLamp(pageRef);
   const facts = [
     { title: 'Halal certified', text: `Every can of ${BRAND.name} is halal certified.`, detail: HALAL_PAGE.certificate },
     { title: 'Zamzam water', text: 'Every can is made with added Zamzam water.', detail: HALAL_PAGE.zamzam },
@@ -19,7 +16,7 @@ export const HalalPage: React.FC<{ onNavigate: (url: string) => void }> = ({ onN
   ];
 
   return (
-    <article ref={pageRef} className="story story--halal is-active" aria-labelledby="story-title">
+    <article className="story story--halal is-active" aria-labelledby="story-title">
       <header className="story__hero">
         <div className="story__heading">
           <h1 id="story-title" className="display story__title">{HALAL_PAGE.title}</h1>

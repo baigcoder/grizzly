@@ -2,9 +2,8 @@ import { useEffect, type RefObject } from 'react';
 import { prefersReducedMotion } from './useSmoothScroll';
 
 /**
- * The studio lamp for the can pictures on the plain pages: it follows the pointer on a damped spring, as the real light
- * does over the 3D cans, and writes its place (-1 left … 1 right) as `--lamp` on `ref`. The LitCan pictures inside read
- * it. On touch screens the light passes as the page scrolls instead (CSS, see .lit-can), so nothing runs here.
+ * The studio lamp on the About page: it follows the pointer on a damped spring and writes its place (-1 left … 1 right)
+ * as `--lamp` on `ref`, where the foil bear reads it. Touch screens have no pointer to follow, so nothing runs there.
  */
 export function useLamp(ref: RefObject<HTMLElement>) {
   useEffect(() => {

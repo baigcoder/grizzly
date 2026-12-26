@@ -18,6 +18,9 @@ work stands, what is still wrong, and how to check your own changes.
 
 **What changed on December 26, newest first**
 
+- **Can pictures and the About page.** The "lamp" strip laid over every can picture read as a grey line down the can:
+  removed on every page. The About bear has its own side (above the title on phones), so it is never cut or under the
+  title. Below 1024 px the header's Shop button is left out (it sat on the logo on tablets); Shop is in the menu.
 - **Phones open on a picture of the can.** The home page's HTML carries a photograph of the first can
   (`openingHtml` in `staticPage.ts`, `src/opening.ts`); the live can takes its exact place when the scene is ready and
   its neighbours rise. Upright phones only; a link to another flavor and every wider screen keep the black loader.

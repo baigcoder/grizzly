@@ -25,7 +25,7 @@ body:has(.page-backdrop) .fallback-stage {
   display: none;
 }
 
-/* ---------- A can picture under the studio lamp (LitCan) ---------- */
+/* ---------- A can picture (LitCan): the studio's light is in the photograph itself ---------- */
 .lit-can {
   position: relative;
   display: block;
@@ -42,24 +42,6 @@ body:has(.page-backdrop) .fallback-stage {
   display: contents;
 }
 
-/* the lamp's streak on the varnish, cut to the can's own shape; it crosses the metal as the lamp moves */
-.lit-can__light {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  /* (nothing until the picture is there: LitCan.tsx sets --shot as it loads) */
-  -webkit-mask: var(--shot, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat;
-  mask: var(--shot, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat;
-}
-
-.lit-can__light::before {
-  content: '';
-  position: absolute;
-  inset: 0 -30%;
-  background: linear-gradient(90deg, transparent 34%, var(--color-white-a08) 42%, var(--color-white-a45) 49%, var(--color-white-a12) 54%, transparent 64%);
-  transform: translateX(calc(var(--lamp, -0.45) * 34%));
-}
-
 /* its image in the polished floor */
 .lit-can--floor::after {
   content: '';
@@ -71,21 +53,6 @@ body:has(.page-backdrop) .fallback-stage {
   -webkit-mask: linear-gradient(0deg, rgb(0 0 0 / 0.34), transparent 82%);
   mask: linear-gradient(0deg, rgb(0 0 0 / 0.34), transparent 82%);
   pointer-events: none;
-}
-
-/* touch screens have no pointer to follow: the lamp passes over each can as it scrolls through the screen */
-@supports (animation-timeline: view()) {
-  @media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-    .lit-can__light::before {
-      animation: lamp-pass linear both;
-      animation-timeline: view();
-    }
-  }
-}
-
-@keyframes lamp-pass {
-  from { transform: translateX(-34%); }
-  to { transform: translateX(34%); }
 }
 
 /* ---------- The range in a row; swiped sideways where it does not fit ---------- */
@@ -679,26 +646,23 @@ body:has(.site-menu:hover) .cursor-ring {
   max-width: 78rem;
   margin: 0 auto;
   padding: 0 var(--layout-gutter) var(--space-3xl);
-  overflow-x: clip; /* the bear runs off the screen's edge on phones */
 }
 
 .about__hero {
-  position: relative;
   display: grid;
+  /* the title and the bear each have their own side, so they never meet */
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   align-items: center;
+  gap: var(--space-2xl);
   min-height: min(100svh, 52rem);
   padding-top: 7rem;
 }
 
 /* the label's bear in the can's silver foil: the bright bands slide across it with the lamp */
 .about__bear {
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  right: 0;
-  width: min(52%, 42rem);
+  order: 1;
+  width: 100%;
   aspect-ratio: 1200 / 1068;
-  translate: 0 -46%;
   background: linear-gradient(105deg, #23262b 0%, #7d838d 14%, #2b2e34 30%, #f4f6f9 42%, #8c929c 50%, #33373e 64%, #a8aeb8 80%, #23262b 100%) calc(50% + var(--lamp, -0.3) * 40%) 0 / 180% 100%;
   opacity: 0.8;
   -webkit-mask: url('/brand/bear-mark.webp') center / contain no-repeat;
@@ -712,7 +676,7 @@ body:has(.site-menu:hover) .cursor-ring {
 .about__title {
   display: grid;
   margin-bottom: var(--space-lg);
-  font-size: clamp(var(--size-3), 6.2vw, 6.5rem);
+  font-size: clamp(var(--size-3), 5.2vw, 5rem);
   line-height: 0.9;
 }
 
@@ -810,6 +774,7 @@ body:has(.site-menu:hover) .cursor-ring {
 
 .about-value {
   display: grid;
+  align-content: start;
   grid-template-columns: 2.5rem minmax(0, 1fr);
   gap: var(--space-3xs) var(--space-xs);
 }
@@ -1296,16 +1261,17 @@ body:has(.site-menu:hover) .cursor-ring {
 
   /* the bear stands above the title */
   .about__hero {
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    gap: var(--space-xl);
     min-height: min(92svh, 44rem);
-    padding: var(--layout-header-phone) 0 0;
+    padding: calc(var(--layout-header-phone) + var(--space-lg)) 0 0;
   }
 
   .about__bear {
-    top: 5.5rem;
-    right: -12%;
-    width: 96%;
-    translate: none;
+    order: 0;
+    justify-self: center;
+    width: min(80%, 22rem);
   }
 
   .about-facts {

@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
 import { useLocale, type StringKey } from '../locale';
-import { useLamp } from '../hooks/useLamp';
 import { LitCan } from './LitCan';
 
 export interface MenuItem {
@@ -30,7 +29,6 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({ isOpen, onClose, items, 
   const panelRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  useLamp(panelRef);
   const { t, locale, setLocale } = useLocale();
 
   useEffect(() => {
