@@ -44,7 +44,7 @@ describe('Grizzly Energy data and state', () => {
 
   it('has the four label benefits in label order, each with a spotlight block', () => {
     expect(BENEFITS.map((b) => b.title)).toEqual([
-      'Natural caffeine', 'Natural electrolytes', 'B vitamins', 'Added Zamzam water',
+      'Natural caffeine', 'Natural electrolytes', 'B vitamins', 'Pure Zamzam water',
     ]);
     expect(LABEL.benefitBlocks).toHaveLength(BENEFITS.length);
     LABEL.benefitBlocks.forEach(([u0, v0, u1, v1]) => {

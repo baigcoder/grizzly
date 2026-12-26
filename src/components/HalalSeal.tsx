@@ -14,12 +14,11 @@ const [WORD_X, WORD_Y, WORD_W, WORD_H] = HALAL_WORD_VIEWBOX.split(' ').map(Numbe
 const WORD_SCALE = 0.3;
 
 /**
- * The halal seal, drawn line by line while the Zamzam chapter is active: outer ring, inner ring,
- * ticks, then the Arabic word. Decorative (the claim is in the chapter copy and caption). `inline` is the compact
- * badge under the Zamzam chapter copy.
+ * The halal seal, drawn line by line on the Halal and Zamzam page: outer ring, inner ring,
+ * ticks, then the Arabic word. Decorative (the claim is in the chapter copy and caption).
  */
-export const HalalSeal: React.FC<{ inline?: boolean }> = ({ inline = false }) => (
-  <div className={`halal-seal ${inline ? 'halal-seal--inline' : ''}`}>
+export const HalalSeal: React.FC = () => (
+  <div className="halal-seal">
     <svg className="halal-seal__art" viewBox="-60 -60 120 120" aria-hidden="true" focusable="false">
       <circle className="halal-seal__line" style={{ '--n': 0 } as React.CSSProperties} r="56" pathLength={1} />
       <circle className="halal-seal__line" style={{ '--n': 1 } as React.CSSProperties} r="50" pathLength={1} />

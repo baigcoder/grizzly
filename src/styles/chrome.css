@@ -217,15 +217,31 @@ body:has(main.page) .site-header::before {
 }
 
 .menu-toggle__icon {
-  width: var(--space-xs);
-  height: var(--space-xs);
-  fill: currentColor;
-  transition: transform var(--motion-fast) var(--ease-out);
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
 }
 
-.menu-toggle:hover .menu-toggle__icon,
-.menu-toggle[aria-expanded='true'] .menu-toggle__icon {
-  transform: rotate(45deg) scale(var(--scale-shrink));
+.menu-toggle__icon path {
+  transform-origin: 10px 10px;
+  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+}
+
+/* the outer lines close up a little under the pointer, and cross while the menu is open */
+@media (hover: hover) {
+  .menu-toggle:hover .menu-toggle__icon path:first-child { transform: translateY(1px); }
+  .menu-toggle:hover .menu-toggle__icon path:last-child { transform: translateY(-1px); }
+}
+
+.menu-toggle[aria-expanded='true'] .menu-toggle__icon path:first-child { transform: rotate(45deg) translateY(5px); }
+.menu-toggle[aria-expanded='true'] .menu-toggle__icon path:nth-child(2) { opacity: 0; }
+.menu-toggle[aria-expanded='true'] .menu-toggle__icon path:last-child { transform: rotate(-45deg) translateY(-5px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-toggle__icon path { transition: none; }
 }
 
 .menu-toggle:active {

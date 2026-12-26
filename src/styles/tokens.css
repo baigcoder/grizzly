@@ -58,12 +58,10 @@
   --color-accent-deep: var(--color-flavor-blue-deep);
   --color-accent-next: var(--color-flavor-amber);
 
-  /* Zamzam chapter: dawn gold over the water (the chapter's accent, its calligraphy and the rosette). */
+  /* Zamzam chapter: gold (the chapter's accent, its calligraphy and the rosette). */
   --color-zamzam-gold: #d9b36c;
   --color-zamzam-gold-light: #f6e3b4;
   --color-zamzam-gold-deep: #a97c3a;
-  --color-zamzam-night: #0a0f14;
-  --color-zamzam-water: #08161a;
 
   /* Plain pages (pages.css): night studio, lit from above. */
   /* Mashrabiya tile: an eight-point star (two interlaced squares) joined to its neighbours, in dawn gold. */
@@ -91,7 +89,6 @@
   --motion-draw: 2.6s;
   --stagger-draw: 0.8s;
   --size-seal: min(34vh, 21.5rem);
-  --size-seal-inline: 5.5rem; /* the Zamzam chapter badge */
   --stroke-seal: 0.5;
   --size-fact: 17rem;
   --size-seal-latin: 4.2px; /* in seal viewBox units */
@@ -251,6 +248,14 @@
     --color-accent var(--motion-slow) var(--ease-out),
     --color-accent-deep var(--motion-slow) var(--ease-out),
     --color-accent-next var(--motion-slow) var(--ease-out);
+}
+
+/* Touch screens: these colours reach every element, so each step of the fade restyles the whole page. Five steps look
+   the same behind the turning can and leave a phone's frames to the 3D. */
+@media (pointer: coarse) {
+  :root {
+    transition-timing-function: steps(5, end);
+  }
 }
 
 /*

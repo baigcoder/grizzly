@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
 import { STORES } from './data/brand';
 import { FLAVORS } from './data/flavors';
@@ -39,16 +39,34 @@ import { isLowPowerDevice, pickQuality, readDeviceSignals } from './webgl/device
 import { scrollVar } from './hooks/scrollVar';
 import { versioned } from './data/assetVersion';
 
+const pageLoaders: (() => Promise<unknown>)[] = [];
+
+/**
+ * A page in its own chunk. Once the chunk has arrived the page renders at once: plain React.lazy always shows its empty
+ * fallback for a moment first, which the page cross-fade then caught as a blank flash.
+ */
+function page<P extends object>(load: () => Promise<ComponentType<P>>) {
+  let Loaded: ComponentType<P> | null = null;
+  const fetchPage = () => load().then((component) => ({ default: (Loaded = component) }));
+  const Lazy = lazy(fetchPage) as unknown as ComponentType<P>;
+  pageLoaders.push(fetchPage);
+  return function Page(props: P) {
+    // a page that started on the lazy version keeps it, so it never remounts and loses what was typed
+    const [View] = useState<ComponentType<P>>(() => Loaded ?? Lazy);
+    return <View {...props} />;
+  };
+}
+
 // Secondary routes load on demand (their own chunks), so the home story's first download stays small.
-const CartPage = lazy(() => import('./components/CartPage').then((m) => ({ default: m.CartPage })));
-const CheckoutPage = lazy(() => import('./components/CheckoutPage').then((m) => ({ default: m.CheckoutPage })));
-const ShopPage = lazy(() => import('./components/ShopPage').then((m) => ({ default: m.ShopPage })));
-const PackBuilder = lazy(() => import('./components/PackBuilder').then((m) => ({ default: m.PackBuilder })));
-const HalalPage = lazy(() => import('./components/HalalPage').then((m) => ({ default: m.HalalPage })));
-const LimitedPage = lazy(() => import('./components/LimitedPage').then((m) => ({ default: m.LimitedPage })));
-const AboutPage = lazy(() => import('./components/AboutPage').then((m) => ({ default: m.AboutPage })));
-const PrivacyPage = lazy(() => import('./components/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
-const StoreLocator = lazy(() => import('./components/StoreLocator').then((m) => ({ default: m.StoreLocator })));
+const CartPage = page(() => import('./components/CartPage').then((m) => m.CartPage));
+const CheckoutPage = page(() => import('./components/CheckoutPage').then((m) => m.CheckoutPage));
+const ShopPage = page(() => import('./components/ShopPage').then((m) => m.ShopPage));
+const PackBuilder = page(() => import('./components/PackBuilder').then((m) => m.PackBuilder));
+const HalalPage = page(() => import('./components/HalalPage').then((m) => m.HalalPage));
+const LimitedPage = page(() => import('./components/LimitedPage').then((m) => m.LimitedPage));
+const AboutPage = page(() => import('./components/AboutPage').then((m) => m.AboutPage));
+const PrivacyPage = page(() => import('./components/PrivacyPage').then((m) => m.PrivacyPage));
+const StoreLocator = page(() => import('./components/StoreLocator').then((m) => m.StoreLocator));
 
 /**
  * Starts a download the 3D scene will make anyway, while the loader is up and the scene chunk is still arriving (the
@@ -332,6 +350,23 @@ export const App: React.FC = () => {
     };
   }, [sceneWanted, loaderMode]);
 
+  // Once the first page is up and the browser is idle, fetch the other pages one by one, so opening one never waits.
+  useEffect(() => {
+    if (!isReady) return;
+    let stopped = false;
+    const next = (index: number) => {
+      if (stopped || index >= pageLoaders.length) return;
+      const run = () => void pageLoaders[index]().catch(() => undefined).then(() => next(index + 1));
+      if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 2000 });
+      else setTimeout(run, 200);
+    };
+    const timer = window.setTimeout(() => next(0), 1500);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [isReady]);
+
   // Flavor drives the colour tokens ([data-flavor]) and a shareable hash.
   useEffect(() => {
     const flavor = FLAVORS[activeIndex % FLAVORS.length];
@@ -497,6 +532,7 @@ export const App: React.FC = () => {
   );
 
   const menuItems: MenuItem[] = [
+    { key: 'home', href: '/', onSelect: () => (isHome ? scrollToSection('gamme') : navigate('/')) },
     { key: 'range', href: '/shop', onSelect: () => navigate('/shop') },
     { key: 'mix', href: '/mix', onSelect: () => navigate('/mix') },
     { key: 'limited', href: '/limited', onSelect: () => navigate('/limited') },
@@ -508,6 +544,7 @@ export const App: React.FC = () => {
     { key: 'benefits', href: '/#benefits-1', onSelect: () => goToSection('benefits-1'), minor: true },
     { key: 'faq', href: '/#FAQ', onSelect: () => goToSection('FAQ'), minor: true },
     { key: 'newsletter', href: '/#newsletter', onSelect: () => goToSection('newsletter'), minor: true },
+    { key: 'privacy', href: '/privacy', onSelect: () => navigate('/privacy'), minor: true },
   ];
 
   // Where the visitor is now, for the menu's current marker: the route, or on the home page the section in view
@@ -525,6 +562,8 @@ export const App: React.FC = () => {
             ? 'stores'
             : route.type === 'ABOUT'
               ? 'about'
+            : route.type === 'PRIVACY'
+              ? 'privacy'
             : isHome
               ? sectionIndex >= 9
                 ? 'newsletter'
@@ -532,7 +571,7 @@ export const App: React.FC = () => {
                   ? 'faq'
                   : sectionIndex >= 2 && sectionIndex <= 5
                     ? 'benefits'
-                    : undefined
+                    : 'home'
               : undefined;
 
   // The finder recommends from anywhere: go home and spin the ring to the match.

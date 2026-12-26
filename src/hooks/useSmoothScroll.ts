@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type Lenis from 'lenis';
 import type Snap from 'lenis/snap';
+import { swipeAxis } from './swipeAxis';
 
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,9 +19,9 @@ export function prefersReducedMotion(): boolean {
  * frame as the hero), the page wraps to the top, as in the reference. Only with Lenis (never under reduced motion).
  */
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
-const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeInOutSine = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 /** The loop's glide from the footer back to the hero frame (s). */
-const LOOP_GLIDE = 2.2;
+const LOOP_GLIDE = 2.6;
 /** After the loop wraps to the hero, wheel input is ignored until then, so one flick's tail does not page on. */
 let wheelQuietUntil = 0;
 /** One chapter per swipe: the reference's glide to the next chapter top. */
@@ -96,9 +97,11 @@ function startTouchPaging(lenis: Lenis, pageSelector: string, lastPageSelector?:
     if (!active) return;
     const touch = event.touches[0];
     if (axis === 0) {
-      const dx = Math.abs(touch.clientX - startX);
-      const dy = Math.abs(touch.clientY - startY);
-      if (dx > 2 || dy > 2) axis = dx > dy ? 1 : 2;
+      const read = swipeAxis(touch.clientX - startX, touch.clientY - startY);
+      if (read) {
+        axis = read === 'x' ? 1 : 2;
+        startY = touch.clientY; // the page starts to follow from here, without a jump
+      } else if (event.cancelable) event.preventDefault(); // undecided: the browser must not start a scroll of its own
     }
     if (axis === 2) {
       if (event.cancelable) event.preventDefault();
@@ -229,9 +232,9 @@ export function useSmoothScroll(
             return true;
           }
           if (axis === null) {
-            travelX += Math.abs(deltaX);
-            travelY += Math.abs(deltaY);
-            if (Math.max(travelX, travelY) > 6) axis = travelX > travelY ? 'x' : 'y';
+            travelX += deltaX;
+            travelY += deltaY;
+            axis = swipeAxis(travelX, travelY);
           }
           return axis !== 'x';
         },
@@ -279,7 +282,7 @@ export function useSmoothScroll(
             if (instance.scroll > loopTop - window.innerHeight * 0.75) {
               gliding = true;
               root.dataset.looping = '';
-              instance.scrollTo(instance.limit, { duration: LOOP_GLIDE, easing: easeInOutCubic, lock: true, force: true });
+              instance.scrollTo(instance.limit, { duration: LOOP_GLIDE, easing: easeInOutSine, lock: true, force: true });
             }
             return;
           }

@@ -1,6 +1,6 @@
 // Web Audio sound design: everything is synthesised (no audio files), off until the visitor enables it.
 
-export type UiSound = 'change' | 'enter' | 'benefits' | 'click' | 'open' | 'growl' | 'add' | 'whoosh' | 'drop';
+export type UiSound = 'change' | 'enter' | 'benefits' | 'click' | 'open' | 'growl' | 'add' | 'whoosh';
 
 type Tone = { type: OscillatorType; from: number; to: number; duration: number; gain: number; delay?: number };
 
@@ -180,22 +180,6 @@ class AudioManager {
             this.noise(t + 0.15 + Math.random() * 1.2, 0.012, 'bandpass', 3000 + Math.random() * 5000, 4000, 0.06 * volume, 6, 0.3);
           }
           break;
-        case 'drop': {
-          // a single drop into still water: a short falling sine, then a faint ring
-          const osc = ctx.createOscillator();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(1150, t);
-          osc.frequency.exponentialRampToValueAtTime(260, t + 0.16);
-          const amp = ctx.createGain();
-          amp.gain.setValueAtTime(0.0001, t);
-          amp.gain.exponentialRampToValueAtTime(0.16 * volume, t + 0.01);
-          amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
-          osc.connect(amp);
-          this.route(amp, 1);
-          osc.start(t);
-          osc.stop(t + 0.55);
-          break;
-        }
         case 'growl': {
           // low rumble with a breathy edge: the bear, felt more than heard
           const osc = ctx.createOscillator();

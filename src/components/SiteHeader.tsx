@@ -92,11 +92,11 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ isMenuOpen, onToggleMenu
             aria-expanded={isMenuOpen}
             aria-controls="site-menu"
           >
-            <svg className="menu-toggle__icon" viewBox="0 0 10 10" aria-hidden="true">
-              <circle cx="1.5" cy="1.5" r="1.25" />
-              <circle cx="8.5" cy="1.5" r="1.25" />
-              <circle cx="1.5" cy="8.5" r="1.25" />
-              <circle cx="8.5" cy="8.5" r="1.25" />
+            {/* a hamburger that crosses into a close mark while the menu is open */}
+            <svg className="menu-toggle__icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M2 5h16" />
+              <path d="M2 10h16" />
+              <path d="M2 15h16" />
             </svg>
             <span>{isMenuOpen ? t('close') : t('menu')}</span>
           </button>

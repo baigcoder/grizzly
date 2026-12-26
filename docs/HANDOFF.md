@@ -10,10 +10,8 @@ work stands, what is still wrong, and how to check your own changes.
 
 ## 1. Where things stand
 
-- Branch `claude/redesign-2026-12`, cut from the live code (`ea91b28`).
-- The work is committed on that branch, on this computer only. **It is not pushed to GitHub**, so another computer does not
-  have it yet. Run `git status` first, and commit or keep any changes you find before switching branches.
-- The live site (https://grizzly-new.vercel.app) is still the old version.
+- The redesign is merged into `main` and live at https://grizzly-new.vercel.app since December 26. A push to `main`
+  publishes; any other branch gets a private preview on Vercel.
 - Every page is redesigned: home, product, shop, mix, limited, halal, about, stores, privacy, bag, checkout, 404, menu.
 - Last checks on December 26: lint and types clean, 40 of 40 unit tests, all 122 browser tests passing. One browser test
   was corrected after the full run, and only the affected tests were run again after the last small fix.
@@ -98,7 +96,7 @@ copy of the code, so check the disk space first.
 ## 7. How the new parts fit together
 
 - `src/webgl/sceneManager.ts`: the one 3D scene behind every page. `tone.ts` colour, `stage.ts` studio backdrop,
-  `studioEnv.ts` reflections, `liveLight.ts` the moving lamp, `packDisplay.ts` packs, `moments/zamzamWater.ts` water.
+  `studioEnv.ts` reflections, `liveLight.ts` the moving lamp, `packDisplay.ts` packs, `moments/zamzamLight.ts` the quiet Zamzam chapter (no water effect: sacred, by request).
 - `src/App.tsx`: routes, and the loading order. The 3D takes its GPU context first; then the page's text is drawn once,
   invisibly, under the loader while the 3D materials compile.
 - `src/components/LitCan.tsx`, `CanShot.tsx` and `src/hooks/useLamp.ts`: can pictures on the plain pages, lit by the same

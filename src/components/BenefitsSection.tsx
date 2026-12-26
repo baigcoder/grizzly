@@ -4,7 +4,6 @@ import { publicText } from '../data/brand';
 import { audioManager } from '../audio/audioManager';
 import { BenefitIcon } from './BenefitIcons';
 import { RevealText } from './RevealText';
-import { HalalSeal } from './HalalSeal';
 
 interface BenefitsSectionProps {
   activeChapter: number;
@@ -56,8 +55,8 @@ export const BenefitsSection: React.FC<BenefitsSectionProps> = ({ activeChapter,
         aria-labelledby={`${benefit.id}-title`}
       >
         <div className="section-copy">
-          {/* Zamzam carries its name in Arabic in place of the spec tag (decorative: the title says it). It fills
-              with gold as the water climbs the frame. */}
+          {/* Zamzam carries its name in Arabic in place of the spec tag (decorative: the title says it),
+              then one plain line: nothing else competes with it. */}
           {benefit.iconType === 'zamzam' ? (
             <span className="zamzam-script" lang="ar" dir="rtl" aria-hidden="true">
               زمزم
@@ -77,7 +76,6 @@ export const BenefitsSection: React.FC<BenefitsSectionProps> = ({ activeChapter,
             lines={benefit.titleLine2 ? [benefit.titleLine1, benefit.titleLine2] : [benefit.titleLine1]}
           />
           <p className="section-copy__text">{publicText(benefit.description)}</p>
-          {benefit.iconType === 'zamzam' && <HalalSeal inline />}
         </div>
       </section>
     ))}

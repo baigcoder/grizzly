@@ -23,6 +23,7 @@ export class CanViewer {
   private textures: THREE.Texture[] = [];
   private frame = 0;
   private active = false;
+  private disposed = false;
   private last = 0;
   private yaw = 0;
   private spin = 0;
@@ -37,6 +38,7 @@ export class CanViewer {
     private readonly reducedMotion: boolean
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // the check makes the page wait for the shaders
     this.renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2));
     this.renderer.setClearColor(0x000000, 0);
     applyTone(this.renderer, 1.15);
@@ -87,11 +89,21 @@ export class CanViewer {
         return texture;
       });
     this.textures = await Promise.all([get(urls.albedo, true), get(urls.surface, false), get(urls.normal, false)]);
+    if (this.disposed) return this.textures.forEach((texture) => texture.dispose());
     const [albedo, surface, normal] = this.textures;
     this.can = createCanMesh(albedo, surface, false, normal, this.environments.metal.texture);
     if (flavorId) setCanFinish(this.can, flavorId);
     setCanFocus(this.can, 1);
+    this.can.visible = false;
     this.scene.add(this.can);
+    // the shaders are prepared off the page's thread and the labels go up one per frame: the page keeps scrolling
+    await this.renderer.compileAsync(this.can, this.camera, this.scene).catch(() => undefined);
+    for (const texture of this.textures) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (this.disposed) return;
+      this.renderer.initTexture(texture);
+    }
+    this.can.visible = true;
     this.renderFrame(performance.now());
     this.onReady?.();
   }
@@ -151,6 +163,7 @@ export class CanViewer {
   };
 
   dispose() {
+    this.disposed = true;
     this.setActive(false);
     this.resizeObserver.disconnect();
     this.host.removeEventListener('pointerdown', this.onDown);

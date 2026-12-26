@@ -71,6 +71,17 @@ const benefit = (chapter: number): SceneStateConfig => {
   };
 };
 
+/**
+ * Benefit chapters on phones and tablets: the panel faces the visitor squarely and the camera leans half as far, so every
+ * line of the lit block stays readable and clear of the chapter buttons. Only the can's height changes between chapters:
+ * one swipe slides the next feature into the light.
+ */
+export const benefitPhone = (state: SceneStateConfig, chapter: number): SceneStateConfig => ({
+  ...state,
+  camera: { ...state.camera, rotZ: (chapter % 2 === 0 ? -4 : 3) * DEG },
+  product: { ...state.product, posX: -0.1, rotY: BENEFIT_ROT_Y },
+});
+
 export const SCENE_STATES: Record<string, SceneStateConfig> = {
   // Hero: the ring of cans hangs in cold air over a wet floor; the focused can is ~55% of the viewport height.
   hero: {
@@ -111,8 +122,7 @@ export const SCENE_STATES: Record<string, SceneStateConfig> = {
   benefit01: benefit(0),
   benefit02: benefit(1),
   benefit03: benefit(2),
-  // Zamzam: the same close-up as the other benefits, its block lit, while the water of
-  // moments/zamzamWater.ts climbs the frame.
+  // Zamzam: the same close-up, its block lit in gold in a dark, still studio (moments/zamzamLight.ts).
   benefit04: benefit(3),
 
   // The tagline ("no bullshit"): the camera pulls back to z 8 on a 45 degree lens, the can behind the plane a little

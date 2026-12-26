@@ -102,9 +102,6 @@ export interface CanSurfaceUniforms {
   /** Thin fresnel rim in the can's own flavor accent. */
   uRimColor: { value: THREE.Color };
   uRimStrength: { value: number };
-  /** Light off moving water (the Zamzam chapter): a shifting web of light on the can's lower body. 0 = off. */
-  uCaustic: { value: number };
-  uCausticTime: { value: number };
   /** The flavor's finish (see CAN_FINISH): brightness curve, saturation, ink metalness, ink gloss. */
   uInkGamma: { value: number };
   uInkSat: { value: number };
@@ -130,8 +127,6 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
     uBrushMap: { value: getBrushTexture() },
     uRimColor: { value: new THREE.Color(1, 1, 1) },
     uRimStrength: { value: 0 },
-    uCaustic: { value: 0 },
-    uCausticTime: { value: 0 },
     uInkGamma: { value: 1 },
     uInkSat: { value: 1 },
     uInkMetal: { value: 0 },
@@ -154,8 +149,6 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
         uniform sampler2D uBrushMap;
         uniform vec3 uRimColor;
         uniform float uRimStrength;
-        uniform float uCaustic;
-        uniform float uCausticTime;
         uniform float uInkGamma;
         uniform float uInkSat;
         uniform float uInkMetal;
@@ -240,25 +233,6 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
           totalEmissiveRadiance += uRimColor * uRimStrength * pow(rimFacing, 4.0);
         }
         #ifdef USE_MAP
-          if (uCaustic > 0.001) {
-            // Light thrown up from moving water, as on the wall of a pool: a net of soft bright cells that drift and
-            // merge (the classic iterated caustic field), strongest at the foot and gone by the shoulder. It tiles
-            // three times round the can, so it has no seam, and it stays off the lit block so its text reads clean.
-            // (It was two crossed sine waves: thin even lines that read as gold wire drawn on the label.)
-            vec2 gzP = mod(vec2(vMapUv.x * 3.0, vMapUv.y * 2.4) * 6.2831853, 6.2831853) - 250.0;
-            vec2 gzI = gzP;
-            float gzC = 1.0;
-            float gzT = uCausticTime * 0.45 + 23.0;
-            for (int n = 0; n < 4; n++) {
-              float tt = gzT * (1.0 - (3.5 / float(n + 1)));
-              gzI = gzP + vec2(cos(tt - gzI.x) + sin(tt + gzI.y), sin(tt - gzI.y) + cos(tt + gzI.x));
-              gzC += 1.0 / length(vec2(gzP.x / (sin(gzI.x + tt) / 0.005), gzP.y / (cos(gzI.y + tt) / 0.005)));
-            }
-            gzC = 1.17 - pow(gzC / 4.0, 1.4);
-            float gzWeb = pow(abs(gzC), 8.0);
-            float gzFoot = 1.0 - smoothstep(0.0, 0.72, vMapUv.y);
-            totalEmissiveRadiance += vec3(0.62, 0.92, 1.0) * gzWeb * gzFoot * (0.2 + 0.8 * gzFoot) * (1.0 - 0.85 * gzSpot) * uCaustic * 0.5;
-          }
           if (uGlowStrength > 0.001) {
             // only the white type glows (its weakest channel is high; a bright flavor field's is not)
             vec3 gzTexel = texture2D(map, vMapUv).rgb;

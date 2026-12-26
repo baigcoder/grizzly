@@ -75,7 +75,7 @@ The home page is one scroll-driven film. A pinned WebGL canvas sits behind the p
 </td>
 <td>
 <img src=".github/readme/zamzam.jpg" alt="Zamzam">
-<p><b>06 · The source.</b> The pace slows. The can stands on still water over its own reflection, rings spread from its base, a single drop of light falls, and the halal seal draws itself line by line.</p>
+<p><b>06 · The source.</b> The pace slows and the studio goes dark and still. زمزم stands in gold calligraphy with one plain line of text. No effects: it is a sacred water, and the page treats it that way.</p>
 </td>
 </tr>
 <tr>
@@ -175,7 +175,7 @@ flowchart LR
 
   | Moment | | Moment | |
   |---|---|---|---|
-  | `opening` | First-visit lid close-up and crack | `zamzamPool` | Still water, light shafts, ripples, the drop |
+  | `opening` | First-visit lid close-up and crack | `zamzamLight` | A quiet, dark studio and a soft warm light |
   | `canCrack` | Click to open | `ghostText` | Tagline type inside the scene |
   | `frostMelt` | Frost that melts into drops | `finaleGlow` | Flavor glow behind each can in the row |
   | `roar` | The bear rises on the first scroll | `bearSwarm` | The particle grizzly above the finale |

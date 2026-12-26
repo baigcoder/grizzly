@@ -12,12 +12,12 @@ import { enableStudioTurn, studioTurn } from './liveLight';
 import { FloorReflections } from './reflections';
 import { Scene3DData } from '../types';
 import { CAROUSEL_CONFIG } from './sceneManagerConfig';
-import { PROFILE_PHONE, SCENE_SEQUENCE, SCENE_STATES, SceneMode, SceneStateConfig } from './sceneStates';
+import { PROFILE_PHONE, benefitPhone, SCENE_SEQUENCE, SCENE_STATES, SceneMode, SceneStateConfig } from './sceneStates';
 import type { SceneMoment } from './moments/types';
 import { FlavorLetters } from './moments/flavorLetters';
 import { RoarMoment } from './moments/roar';
 import { GhostText } from './moments/ghostText';
-import { ZamzamWater } from './moments/zamzamWater';
+import { ZamzamLight } from './moments/zamzamLight';
 import { CanCrack } from './moments/canCrack';
 import { PackDisplay } from './packDisplay';
 import { CAN } from './canDimensions';
@@ -26,14 +26,19 @@ import { CanPhysics } from './canPhysics';
 import { SCENE_COLOR } from './palette';
 import { readDeviceSignals, wantsRichCan } from './devicePower';
 import { NOTICE_LAYOUT_EVENT } from '../components/noticeLayout';
+import { swipeAxis } from '../hooks/swipeAxis';
 
 export { CAROUSEL_CONFIG };
 export type { SceneMode, SceneStateConfig };
 
 /** UV rects (u0, v0, u1, v1) of the four benefit blocks on the label's side panel (grizzly.json). */
 const LINEUP_PHONE_LIFT = 0.9;
+/** Where the loop's empty studio lets the camera change place (see loopProgress). */
+const LOOP_CUT = 0.56;
+/** Blended across the loop; everything else changes at the cut. */
+const LOOP_BLENDED = new Set(['glow', 'field', 'studio', 'camRotX']);
 const ZAMZAM_GOLD = new THREE.Color(0xf2c879);
-const WATER_LIGHT = new THREE.Color(0x9fe4f2);
+const ZAMZAM_LIGHT = new THREE.Color(0xf3e2bd);
 const BENEFIT_GLOW_RECTS = LABEL.benefitBlocks.map(([u0, v0, u1, v1]) => new THREE.Vector4(u0, v0, u1, v1));
 
 /** Product page framing (same lens as the home scene). */
@@ -317,10 +322,8 @@ export class SceneManager {
   private timelineKeys: string[] = [];
   private timelineSeekedAt = -1;
   private targetTimelineProgress = 0;
-  /** How far the Zamzam chapter's water has come in (0–1, set by moments/zamzamWater.ts each frame). */
+  /** How far the Zamzam chapter's quiet light has come in (0–1, set by moments/zamzamLight.ts each frame). */
   public zamzamLight = 0;
-  /** How much of the light under water plays on the can (0–1, same source). */
-  public waterOnCan = 0;
   /** Bottom of the site header (CSS px), measured with the hero title: the desktop can's lid stays below it. */
   private headerBottomPx = 0;
   /** Touch screens, where Lenis drives the finger scroll (useSmoothScroll). */
@@ -391,7 +394,7 @@ export class SceneManager {
     this.buildMasterTimeline();
     this.roarMoment = new RoarMoment(this);
     this.crack = new CanCrack();
-    this.moments.push(this.roarMoment, this.crack, new GhostText(this), new FlavorLetters(this), new ZamzamWater(this));
+    this.moments.push(this.roarMoment, this.crack, new GhostText(this), new FlavorLetters(this), new ZamzamLight());
     if (!this.isLowPower) this.reflections = new FloorReflections(this.scene, this.cans, this.labels);
     this.bindEvents();
     (window as unknown as { __GRIZZLY_SCENE__: SceneManager }).__GRIZZLY_SCENE__ = this;
@@ -416,16 +419,33 @@ export class SceneManager {
     this.rehearse();
     this.lastTime = performance.now();
     this.animate(this.lastTime);
-    if (this.routeMode === 'PRODUCT') this.preparePacks();
+    this.preparePacks(this.routeMode === 'MIX' ? 0 : this.routeMode === 'PRODUCT' ? 1200 : 4500);
   }
 
-  /** Product page: the pack sizes are built and compiled in a quiet moment, before anyone picks one. */
-  private preparePacks() {
+  /** True once the packs are built and their materials compiled: until then nothing draws them (see preparePacks). */
+  private packsReady = false;
+  private packsStarted = false;
+
+  /**
+   * The packs (product page, mix) are built and compiled in a quiet moment, before anyone needs them. Drawn cold, their
+   * materials stopped the page for 1.4 s while the browser waited for the graphics chip.
+   */
+  private preparePacks(wait: number) {
     window.setTimeout(() => {
-      if (this.disposed || this.routeMode !== 'PRODUCT') return;
-      this.ensurePack().prepare(this.activeProductIndex);
-      void this.compile();
-    }, 1200);
+      if (this.disposed || this.packsStarted) return;
+      if (wait > 0 && performance.now() - this.lastActivityAt < 700) {
+        this.preparePacks(700); // someone is scrolling: try again when it is quiet
+        return;
+      }
+      this.packsStarted = true;
+      const pack = this.ensurePack();
+      FLAVORS.forEach((_, index) => pack.setFlavorLabel(index, this.labels.get(index)));
+      pack.prepare();
+      void this.compile().then(() => {
+        this.packsReady = true;
+        this.lastActivityAt = performance.now();
+      });
+    }, wait);
   }
 
   /** Compiles whatever is new in the scene, off the render path. Gives up waiting (never rejects) after ten seconds. */
@@ -610,30 +630,14 @@ export class SceneManager {
 
   // ───────────────────────── intro ─────────────────────────
 
-  private loopArmed = false;
-
   /**
-   * The return from the end of the page to the hero. The lineup shrinks away and the hero ring used to pop in on one
-   * frame at the very end of that segment. The reference brings the cans back onto the stage; here the page-load intro
-   * does the same job: it is armed (the ring held below the frame) as the newsletter arrives and played as the scene
-   * returns to the hero, so the cans rise in one after another from the middle out, and carry on after the page wraps to
-   * the top (the hero frame is identical, so the wrap is invisible).
+   * The return from the end of the page to the hero, all of it tied to the scroll so nothing jumps: the row of cans lifts
+   * out of the top of the frame, the studio stands empty for a moment (LOOP_CUT, where the camera changes place unseen),
+   * then the hero ring rises from below, the centre can first, and comes to rest exactly where the top of the page
+   * begins. The wrap happens on that identical frame. 0 at the newsletter, 1 at the wrap.
    */
-  private updateLoopArrival(now: number) {
-    if (this.reducedMotion) return;
-    const last = SCENE_SEQUENCE.length - 1;
-    const position = this.sectionPosition;
-    if (!this.loopArmed && position >= last - 1 && position < last - 0.3 && this.introStart < 0) {
-      this.loopArmed = true;
-      this.introArmedAt = -1; // the first-visit safety net is for the loader, not for this
-      this.introStart = Number.POSITIVE_INFINITY;
-    } else if (this.loopArmed && position >= last - 0.3 && this.introStart === Number.POSITIVE_INFINITY) {
-      this.introStart = now;
-    } else if (this.loopArmed && position < last - 1.3) {
-      // scrolled back up before it played (or the page wrapped to the top): let the ring rest
-      if (this.introStart === Number.POSITIVE_INFINITY) this.introStart = -1e9;
-      this.loopArmed = false;
-    }
+  private get loopProgress() {
+    return THREE.MathUtils.clamp(this.currentTimelineProgress * (SCENE_SEQUENCE.length - 1) - (SCENE_SEQUENCE.length - 2), 0, 1);
   }
 
   /** Holds the hero cans below frame until playIntro() (called when the loader leaves). */
@@ -867,8 +871,6 @@ export class SceneManager {
     surface.uLabelDim.value = isFeatured ? this.data.labelDim : 0;
     const strength = isFeatured ? this.benefitGlowStrength * this.data.labelDim : 0;
     surface.uGlowStrength.value = strength;
-    surface.uCaustic.value = isFeatured ? this.waterOnCan : 0;
-    surface.uCausticTime.value = this.lastTime * 0.001;
     if (strength > 0.001) {
       // in the Zamzam chapter the lit block takes gold, not the flavor colour
       surface.uGlowColor.value.copy(this.glowColor).lerp(ZAMZAM_GOLD, this.zamzamLight);
@@ -911,7 +913,12 @@ export class SceneManager {
     // under 1024 px the flavor copy sits centred at the bottom (phones and tablets), so the can takes the upright pose
     this.timelinePhone = window.innerWidth < 1024;
     this.timelineStates = SCENE_SEQUENCE.map(
-      ({ state }) => stateToData(state === 'profile' && this.timelinePhone ? { ...SCENE_STATES.profile, ...PROFILE_PHONE } : SCENE_STATES[state]) as Record<string, number>
+      ({ state }) => {
+        const base = SCENE_STATES[state];
+        if (!this.timelinePhone) return stateToData(base) as Record<string, number>;
+        const chapter = ['benefit01', 'benefit02', 'benefit03', 'benefit04'].indexOf(state);
+        return stateToData(state === 'profile' ? { ...base, ...PROFILE_PHONE } : chapter >= 0 ? benefitPhone(base, chapter) : base) as Record<string, number>;
+      }
     );
     this.timelineKeys = Object.keys(this.timelineStates[0]);
     this.timelineData = { ...this.data, ...stateToData(SCENE_STATES[SCENE_SEQUENCE[0].state]) };
@@ -922,6 +929,7 @@ export class SceneManager {
   /**
    * Writes the timeline pose at `progress` (0..1) into `timelineData`. Waypoint k holds from k - 0.15 to k + 0.15
    * (in section units); between waypoints k - 1 and k the pose blends over [k - 0.85, k - 0.15] with power2.inOut.
+   * Phones have no hold: the can answers the finger from the first pixel and uses the whole swipe, so it moves slower.
    */
   private seekTimeline(progress: number) {
     if (progress === this.timelineSeekedAt) return;
@@ -929,12 +937,21 @@ export class SceneManager {
     const states = this.timelineStates;
     const last = states.length - 1;
     const t = progress * last;
-    const k = Math.min(last, Math.max(1, Math.floor(t + 0.85)));
-    const local = Math.min(1, Math.max(0, (t - (k - 0.85)) / 0.7));
+    const hold = this.timelinePhone ? 0 : 0.15;
+    const k = Math.min(last, Math.max(1, Math.floor(t + 1 - hold)));
+    const local = Math.min(1, Math.max(0, (t - (k - 1 + hold)) / (1 - 2 * hold)));
     const eased = local < 0.5 ? 2 * local * local : 1 - (-2 * local + 2) ** 2 / 2;
     const from = states[k - 1];
     const to = states[k];
     const out = this.timelineData as unknown as Record<string, number>;
+    if (k === last) {
+      const loop = Math.min(1, Math.max(0, t - (last - 1)));
+      const soft = smooth(loop);
+      for (const key of this.timelineKeys) {
+        out[key] = LOOP_BLENDED.has(key) ? from[key] + (to[key] - from[key]) * soft : (loop < LOOP_CUT ? from : to)[key];
+      }
+      return;
+    }
     for (const key of this.timelineKeys) out[key] = from[key] + (to[key] - from[key]) * eased;
   }
 
@@ -954,6 +971,8 @@ export class SceneManager {
     if (this.routeMode !== 'HOME') return;
     // single-can scenes: dragging turns the can; hero and lineup keep their own drag
     this.dragTurn = this.data.wave < 0.4 && this.data.swirl < 0.4;
+    // a finger scrolls the story: it must first prove it moves sideways, and only the hero ring answers it then
+    this.touchUndecided = e.pointerType === 'touch';
     this.isPointerDown = true;
     this.isDragging = false;
     this.dragStartX = e.clientX;
@@ -981,10 +1000,25 @@ export class SceneManager {
     }
   };
 
+  private touchUndecided = false;
+
   private onPointerMoveDrag = (e: PointerEvent) => {
     if (!this.isPointerDown) return;
     const dx = e.clientX - this.dragStartX;
     const dy = e.clientY - this.dragStartY;
+    if (this.touchUndecided && !this.picked) {
+      const axis = swipeAxis(dx, dy);
+      if (!axis) return;
+      if (axis === 'y' || this.dragTurn) {
+        // the page's gesture: the can holds its pose, so a slanted swipe never turns the label or changes the flavor
+        window.clearTimeout(this.pickTimer);
+        this.isPointerDown = false;
+        return;
+      }
+      this.touchUndecided = false;
+      this.lastDragX = e.clientX;
+      this.lastDragY = e.clientY;
+    }
     if (!this.isDragging && Math.hypot(dx, dy) > 6) this.isDragging = true;
     const now = performance.now();
     const dt = Math.max(1, now - this.lastDragTime);
@@ -1151,6 +1185,8 @@ export class SceneManager {
       FLAVORS.forEach((_, index) => void this.labels.ensureSurface(index));
       this.mixLoaded.fill(0);
     }
+    // needed now (or soon): ask for the packs without waiting for the quiet moment
+    if (hadRoute && !this.packsStarted && (mode === 'MIX' || mode === 'PRODUCT')) this.preparePacks(mode === 'MIX' ? 0 : 900);
     if (mode !== 'PRODUCT') return;
 
     const index = FLAVORS.findIndex((flavor) => flavor.id === productSlug);
@@ -1419,7 +1455,8 @@ export class SceneManager {
     this.pointer.smoothY += (this.pointer.y - this.pointer.smoothY) * pointerBlend;
     this.updateUserTurn(delta, now);
     {
-      const raw = delta > 0 ? (this.sectionPosition - this.lastSectionPosition) / delta : 0;
+      const moved = this.sectionPosition - this.lastSectionPosition;
+      const raw = delta > 0 && Math.abs(moved) < 5 ? moved / delta : 0; // the wrap to the top is not a movement
       this.lastSectionPosition = this.sectionPosition;
       const target = this.reducedMotion ? 0 : THREE.MathUtils.clamp(raw, -6, 6);
       this.scrollVelocity += (target - this.scrollVelocity) * (1 - Math.exp(-5 * delta));
@@ -1479,8 +1516,8 @@ export class SceneManager {
       studioTurn.value = 0;
       return;
     }
-    const targetX = THREE.MathUtils.clamp(this.pointer.x / (window.innerWidth / 2 || 1), -1, 1);
-    const targetY = THREE.MathUtils.clamp(this.pointer.y / (window.innerHeight / 2 || 1), -1, 1);
+    const targetX = THREE.MathUtils.clamp(this.pointer.x / (this.viewWidth / 2 || 1), -1, 1);
+    const targetY = THREE.MathUtils.clamp(this.pointer.y / (this.viewHeight / 2 || 1), -1, 1);
     const dt = Math.min(delta, 0.05);
     const omega = 4.2; // settles in about a second
     const decay = Math.exp(-omega * dt);
@@ -1547,7 +1584,7 @@ export class SceneManager {
 
   private applyCamera(isMobile: boolean, time: number) {
     // scroll-speed feel: a fast flick widens the lens a touch (a sense of rush), easing back at rest
-    const rush = this.reducedMotion ? 0 : Math.min(2.2, Math.abs(this.scrollVelocity) * 0.9);
+    const rush = this.reducedMotion || this.timelinePhone ? 0 : Math.min(2.2, Math.abs(this.scrollVelocity) * 0.9);
     this.camera.fov = this.data.fov + rush;
     this.camera.updateProjectionMatrix();
     // Phones are too narrow for the sideways orbit: keep the camera centred there.
@@ -1586,7 +1623,9 @@ export class SceneManager {
       this.camera.updateMatrixWorld();
       this.tmpVector.setFromMatrixPosition(focus.matrixWorld).project(this.camera);
       this.focusScreen.set(this.tmpVector.x * 0.5 + 0.5, this.tmpVector.y * 0.5 + 0.5);
-      p.glowPos.copy(this.focusScreen);
+      // across the loop the light glides after the arriving can instead of jumping to it
+      if (this.routeMode === 'HOME' && this.loopProgress > 0) p.glowPos.lerp(this.focusScreen, 0.12);
+      else p.glowPos.copy(this.focusScreen);
     }
     this.stage.update(p);
   }
@@ -1638,15 +1677,15 @@ export class SceneManager {
     const pack = this.ensurePack();
     FLAVORS.forEach((_, index) => pack.setFlavorLabel(index, this.labels.get(index)));
     pack.setProductFlavor(0, '#e9e4d8', 'Your mix'); // the tray and clip print (cans take their own slot's flavor)
-    pack.updateMix(delta, this.mixSize, this.mixSlots, this.reducedMotion);
+    if (this.packsReady) pack.updateMix(delta, this.mixSize, this.mixSlots, this.reducedMotion);
     if (pack.isAnimating) this.lastActivityAt = performance.now();
 
     // the stage box on screen → world units at the pack's depth (the camera's small tilt drops everything a little)
     const height = this.viewHeight;
     const unitsPerPx = (2 * Math.tan(THREE.MathUtils.degToRad(PRODUCT_CAMERA.fov / 2)) * PRODUCT_CAMERA.z) / height;
     const rect = this.mixStage?.getBoundingClientRect();
-    const box = rect && rect.width > 0 ? rect : { left: window.innerWidth * 0.55, top: height * 0.25, width: window.innerWidth * 0.4, height: height * 0.5 };
-    const x = (box.left + box.width / 2 - window.innerWidth / 2) * unitsPerPx;
+    const box = rect && rect.width > 0 ? rect : { left: this.viewWidth * 0.55, top: height * 0.25, width: this.viewWidth * 0.4, height: height * 0.5 };
+    const x = (box.left + box.width / 2 - this.viewWidth / 2) * unitsPerPx;
     const y = (height / 2 - (box.top + box.height / 2)) * unitsPerPx + Math.tan(this.data.camRotX) * PRODUCT_CAMERA.z;
     const sway = this.reducedMotion ? 0 : Math.sin(time * 0.0005) * 0.08;
     pack.place(x, y, 0, sway, 0, box.width * unitsPerPx * 0.9, box.height * unitsPerPx * 0.9);
@@ -1654,13 +1693,13 @@ export class SceneManager {
     this.keyLight.target.position.set(x, y, 0);
     this.keyLight.target.updateMatrixWorld();
 
-    this.stageParams.glowPos.set((box.left + box.width / 2) / window.innerWidth, 1 - (box.top + box.height / 2) / height);
+    this.stageParams.glowPos.set((box.left + box.width / 2) / this.viewWidth, 1 - (box.top + box.height / 2) / height);
     this.updateStage(time, null);
     this.renderer.render(this.scene, this.camera);
   }
 
   private renderHome(delta: number, time: number, now: number) {
-    const isMobile = window.innerWidth < 768;
+    const isMobile = this.viewWidth < 768;
     this.hasRenderedHome = true;
     this.applyCamera(isMobile, time);
 
@@ -1673,9 +1712,9 @@ export class SceneManager {
     this.benefitGlowStrength += (glowTarget - this.benefitGlowStrength) * damp(MOTION_RATE.emphasize, delta);
 
     // a dim lift for the can bottoms the ring shows (at up to 0.9 every base read as bright white rings)
-    // (the Zamzam chapter turns it into pale light thrown back by the water)
-    this.baseFill.intensity = 0.06 + 0.2 * this.data.wave + 0.7 * this.zamzamLight;
-    this.baseFill.color.setHex(SCENE_COLOR.baseFill).lerp(this.glowColor, 0.45).lerp(WATER_LIGHT, this.zamzamLight); // the flavor's light, bounced off the floor
+    // (the Zamzam chapter turns it into a soft warm light)
+    this.baseFill.intensity = 0.06 + 0.2 * this.data.wave + 0.25 * this.zamzamLight;
+    this.baseFill.color.setHex(SCENE_COLOR.baseFill).lerp(this.glowColor, 0.45).lerp(ZAMZAM_LIGHT, this.zamzamLight); // the flavor's light, bounced off the floor
     // Benefit chapters: a stronger front light so the active label block reads sharp and bright.
     this.keyLight.intensity = 1.05 + 0.6 * this.data.labelDim; // a real key on the featured can in every scene
     this.fillLight.intensity = 0.18 + 0.5 * this.data.labelDim;
@@ -1718,7 +1757,6 @@ export class SceneManager {
     if (this.introArmedAt >= 0 && now - this.introArmedAt > 8000) this.playIntro();
     if (this.introStart > -1e8 && this.introStart < now - 4500) this.introStart = -1e9;
 
-    this.updateLoopArrival(now);
     this.layoutCans(delta, time, isMobile);
     this.updateCinema(now);
     this.reflections?.update(this.cans, this.data.floorY, this.data.reflect, this.reducedMotion);
@@ -1753,6 +1791,9 @@ export class SceneManager {
     // The finale row uses every can (two of each flavor), like a full shelf, as in the reference.
     const lineupCount = this.cans.length;
     const fo = this.featuredOffset;
+    const loop = this.loopProgress;
+    const rowExit = 15 * THREE.MathUtils.clamp(loop / (LOOP_CUT * 0.8), 0, 1) ** 2;
+    const ringEntry = loop >= LOOP_CUT ? (loop - LOOP_CUT) / (1 - LOOP_CUT) : 1;
 
     this.cans.forEach((can, i) => {
       const target = i * this.carousel.spacing - this.carousel.position;
@@ -1788,7 +1829,7 @@ export class SceneManager {
         const breath = this.reducedMotion ? 0 : Math.sin(time * 0.0008 + phase) * 0.014;
         can.position.set(
           this.data.canPosX * (1 - s) + slot.x * posK * spread * s,
-          this.data.canPosY * (1 - s) + ((1 + (slot.y - 1) * spread) * posK + (isMobile ? LINEUP_PHONE_LIFT : 0) + breath + drop) * s,
+          this.data.canPosY * (1 - s) + ((1 + (slot.y - 1) * spread) * posK + (isMobile ? LINEUP_PHONE_LIFT : 0) + breath + drop) * s + rowExit,
           this.data.canPosZ * (1 - s) + slot.z * rowK * spread * s
         );
         can.rotation.set(
@@ -1947,7 +1988,7 @@ export class SceneManager {
       canRotY += this.data.canSpin * p;
       canRotY += this.userTurn.yaw * p;
       canRotX += this.userTurn.pitch * p;
-      canRotX -= this.scrollVelocity * 0.05 * p;
+      if (!this.timelinePhone) canRotX -= this.scrollVelocity * 0.05 * p;
       // The focused can tilts toward the pointer.
       canRotY += this.spinOffset * p;
       canRotZ -= (this.pointer.smoothX / 1280) * this.tilt() * 0.6 * p;
@@ -2019,6 +2060,13 @@ export class SceneManager {
         canRotZ += Math.cos(time * 0.00056 + phase) * 0.008 * heroWeightSmooth;
       }
 
+      if (ringEntry < 1) {
+        const local = THREE.MathUtils.clamp((ringEntry - Math.min(stepDist, 2) * 0.12) / 0.76, 0, 1);
+        const below = (1 - local) ** 2.4;
+        canPosY -= below * 9;
+        canRotY += below * 1.8;
+      }
+
       if (this.introStart > -1e8) {
         const rise = this.introProgress(time, stepDist);
         // held until the loader leaves
@@ -2058,7 +2106,7 @@ export class SceneManager {
    * screens. Blends in from the captured home transforms.
    */
   private renderProduct(delta: number, time: number) {
-    const isNarrow = window.innerWidth < 1024;
+    const isNarrow = this.viewWidth < 1024;
     // Phones: once the stage has scrolled away with the hero (the can lifts off the top), there is nothing moving to
     // draw behind the facts and reviews. Draw a few frames so the can clears the frame, then hold the last one until
     // the stage scrolls back (no GPU work, no battery, while reading). A pack still assembling keeps drawing.
@@ -2141,7 +2189,7 @@ export class SceneManager {
     // A pick made with the stage scrolled away (phones: the pack sizes sit below it) waits until the stage is back on
     // screen, so the pack always assembles in view instead of finishing off-screen.
     if (isNarrow ? this.productScroll < 0.35 : this.productExit < 0.2) this.stagePackCount = this.productPackCount;
-    pack.update(delta, this.routeBlend > 0.9 && this.benefitGlowIndex < 0 ? this.stagePackCount : 1, this.reducedMotion);
+    pack.update(delta, this.packsReady && this.routeBlend > 0.9 && this.benefitGlowIndex < 0 ? this.stagePackCount : 1, this.reducedMotion);
     if (pack.isAnimating) this.lastActivityAt = performance.now();
     // Packing swings the studio's lamps past the cans, and one more passes over the pack as it closes; a flavor change
     // gets the same pass over the turning can.

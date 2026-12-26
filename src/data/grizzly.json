@@ -78,13 +78,12 @@
     },
     {
       "id": "zamzam",
-      "title": "Added Zamzam water",
+      "title": "Pure Zamzam water",
       "lines": [
-        "Added",
-        "Zamzam water"
+        "Pure Zamzam"
       ],
       "spec": "Zamzam water",
-      "description": "Every can is made with added Zamzam water.",
+      "description": "Every can is made with pure Zamzam water.",
       "labelDetail": "Made with added Zamzam water.",
       "icon": "zamzam"
     }

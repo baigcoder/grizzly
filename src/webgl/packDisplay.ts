@@ -237,8 +237,8 @@ export class PackDisplay {
   }
 
   /** Builds the packs ahead of the first pick, so choosing one never stalls the frame it starts in. */
-  prepare(flavor: number) {
-    this.shellFor(flavor);
+  prepare() {
+    this.shells.forEach((_, index) => this.shellFor(index)); // a mix can call for any of them
     [6, 12, 24].forEach((count) => this.partsFor(count));
   }
 

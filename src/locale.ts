@@ -11,6 +11,8 @@ export const STRINGS = {
   close: { en: 'Close', ur: 'بند کریں' },
   contact: { en: 'Contact', ur: 'رابطہ' },
   bag: { en: 'Bag', ur: 'تھیلا' },
+  home: { en: 'Home', ur: 'ہوم' },
+  privacy: { en: 'Privacy', ur: 'رازداری' },
   range: { en: 'Range', ur: 'ذائقے' },
   benefits: { en: 'Benefits', ur: 'فوائد' },
   mix: { en: 'Mix a pack', ur: 'اپنا پیک بنائیں' },

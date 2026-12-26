@@ -2,14 +2,27 @@ import React, { useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from '../hooks/useSmoothScroll';
 import { versioned } from '../data/assetVersion';
 
+/** Asked once per visit: each test opens a graphics context, which costs a slow phone a visible hitch. */
+let webGL: boolean | null = null;
 const hasWebGL = () => {
+  if (webGL !== null) return webGL;
   try {
     const canvas = document.createElement('canvas');
-    return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+    webGL = !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
   } catch {
-    return false;
+    webGL = false;
   }
+  return webGL;
 };
+
+/** The page's own fade finishes first; then the 3D can is built when the browser has a moment. */
+const whenQuiet = () =>
+  new Promise<void>((resolve) => {
+    window.setTimeout(() => {
+      if ('requestIdleCallback' in window) window.requestIdleCallback(() => resolve(), { timeout: 500 });
+      else resolve();
+    }, 450);
+  });
 
 /**
  * A real 3D can (webgl/canViewer.ts) for a Limited editions panel. The 3D code and the can's label maps load only
@@ -22,16 +35,18 @@ export const Can3D: React.FC<{ slug: string; fallbackSrc: string; className?: st
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || !hasWebGL()) return;
+    if (!host) return;
     let viewer: import('../webgl/canViewer').CanViewer | null = null;
     let cancelled = false;
+    let requested = false;
     let visible = false;
     const observer = new IntersectionObserver(
       ([entry]) => {
         visible = entry.isIntersecting;
-        if (visible && !viewer && !cancelled) {
-          void import('../webgl/canViewer').then(({ CanViewer }) => {
-            if (cancelled || viewer) return;
+        if (visible && !requested && !cancelled) {
+          requested = true;
+          void Promise.all([import('../webgl/canViewer'), whenQuiet()]).then(([{ CanViewer }]) => {
+            if (cancelled || !hasWebGL()) return;
             viewer = new CanViewer(host, prefersReducedMotion());
             viewer.onReady = () => setReady(true);
             const base = `/textures/grizzly/limited/${slug}`;
