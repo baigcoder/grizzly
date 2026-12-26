@@ -85,12 +85,12 @@ function render(route) {
     `<meta name="twitter:image:alt" content="${escapeAttr(meta.title)}" />`,
     ...preloads,
     ...scenePreloads(route),
-    `<style>${seo.STATIC_CSS}</style>`,
+    `<style>${seo.STATIC_CSS}${route.type === 'HOME' ? seo.OPENING_CSS : ''}</style>`,
     `<noscript><style>${seo.NOSCRIPT_CSS}</style></noscript>`,
     meta.jsonLd.length ? `<script type="application/ld+json" data-seo="jsonld">${JSON.stringify({ '@context': 'https://schema.org', '@graph': meta.jsonLd })}</script>` : '',
   ].join('\n    ');
   html = html.replace('</head>', `    ${head}\n  </head>`);
-  html = html.replace('<div id="root"></div>', `<div id="root">${seo.staticHtml(route)}</div>`);
+  html = html.replace('<div id="root"></div>', `<div id="root">${seo.staticHtml(route)}</div>${route.type === 'HOME' ? seo.openingHtml() : ''}`);
   return { html, meta };
 }
 

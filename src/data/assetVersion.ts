@@ -6,5 +6,8 @@
  */
 export const ART_VERSION = '3';
 
+/** The two studios the cans reflect, ready-made for phones (scripts/build-studio.mjs). */
+export const STUDIO_FILE = '/textures/grizzly/studio.bin';
+
 /** `url` with the art version appended (the static host ignores the query; the browser cache keys on it). */
 export const versioned = (url: string) => `${url}?v=${ART_VERSION}`;

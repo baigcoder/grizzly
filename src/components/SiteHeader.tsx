@@ -20,7 +20,7 @@ interface SiteHeaderProps {
  * plus the hairline scroll progress with a glowing head. Progress width is read
  * from the --scroll-progress custom property, so scrolling never re-renders this.
  */
-export const SiteHeader: React.FC<SiteHeaderProps> = ({ isMenuOpen, onToggleMenu, onNavigateHome, onOpenBag, onShop }) => {
+export const SiteHeader: React.FC<SiteHeaderProps> = React.memo(({ isMenuOpen, onToggleMenu, onNavigateHome, onOpenBag, onShop }) => {
   const [isMuted, setIsMuted] = useState<boolean>(audioManager.isMuted());
   const { totalCount, isOpen: isBagOpen } = useCart();
   const { t } = useLocale();
@@ -128,4 +128,4 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ isMenuOpen, onToggleMenu
       </div>
     </header>
   );
-};
+});

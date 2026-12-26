@@ -1,3 +1,17 @@
+/* The scroll writes these on the few elements that read them (hooks/scrollVar.ts). Not inherited, so a swipe never
+   re-styles what is inside those elements (it was 30 of them, on every frame). */
+@property --scroll-progress {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --dive {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 /* ============================================================
    HOME — backdrop layers, sections, reveal motion.
    Semantic tokens only; flavor colour via --color-accent*.

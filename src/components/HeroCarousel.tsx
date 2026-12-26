@@ -26,7 +26,7 @@ const ArrowDots: React.FC<{ direction: 'prev' | 'next' }> = ({ direction }) => (
  * Hero HUD over the 3D ring: prev/next arrows beside the focused can, flavor
  * name, rainbow flavor slider and the scroll prompt. The ring itself is WebGL.
  */
-export const HeroCarousel: React.FC<HeroCarouselProps> = ({ activeIndex, isActive, onSelectFlavor, onPrev, onNext }) => {
+export const HeroCarousel: React.FC<HeroCarouselProps> = React.memo(({ activeIndex, isActive, onSelectFlavor, onPrev, onNext }) => {
   const flavor = FLAVORS[activeIndex % FLAVORS.length];
   const { t, locale } = useLocale();
   const titleLines = locale === 'ur' ? [FLAVOR_NAMES_UR[flavor.id]] : [flavor.line1, flavor.line2].filter(Boolean);
@@ -110,4 +110,4 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ activeIndex, isActiv
       </div>
     </section>
   );
-};
+});

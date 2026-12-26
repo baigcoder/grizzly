@@ -14,7 +14,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabi
  * Slide-in bag. Modal dialog: focus moves in and is trapped, Escape or the scrim
  * closes it, focus returns to the opener, and the page behind stops scrolling.
  */
-export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, onNavigate }) => {
+export const CartDrawer: React.FC<CartDrawerProps> = React.memo(({ isOpen, onClose, onNavigate }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   // Latest close handler without re-running the open/close effect on every parent render.
   const onCloseRef = useRef(onClose);
@@ -77,4 +77,4 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, onNavig
     </div>,
     document.body
   );
-};
+});

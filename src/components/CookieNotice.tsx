@@ -12,7 +12,7 @@ const NOTICE_KEY = 'grizzly_notice_v1';
  * --notice-h (and html[data-notice]), and bottom-anchored UI adds that to its own offset.
  * Reading on counts as seeing it: scrolling past the first screen also marks it as read.
  */
-export const CookieNotice: React.FC<{ isReady: boolean }> = ({ isReady }) => {
+export const CookieNotice: React.FC<{ isReady: boolean }> = React.memo(({ isReady }) => {
   const [visible, setVisible] = useState(false);
   const ref = useRef<HTMLElement>(null);
 
@@ -84,4 +84,4 @@ export const CookieNotice: React.FC<{ isReady: boolean }> = ({ isReady }) => {
       </button>
     </aside>
   );
-};
+});

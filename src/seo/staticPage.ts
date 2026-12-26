@@ -5,6 +5,8 @@
  * React replaces it as soon as the app mounts. Only confirmed facts appear here.
  */
 import { ABOUT_PAGE, BADGES, BRAND, GRIZZLY_BENEFITS, NUTRITION, STORES, isTodo } from '../data/brand';
+import { versioned } from '../data/assetVersion';
+import openingBackdrop from '../data/openingBackdrop.json';
 import { FAQ_ITEMS } from '../data/faq';
 import { PRIVACY } from '../data/privacy';
 import { PRODUCTS, getProductBySlug, getProductThumbUrl } from '../data/products';
@@ -38,7 +40,7 @@ html,body{background:black}
 .pre h2{font:italic 900 1.5rem/1.1 'Libre Franklin',Arial Black,sans-serif;text-transform:uppercase;margin:2.5rem 0 1rem}
 .pre h3{font-size:1.05rem;font-weight:500;margin:1.25rem 0 .25rem}
 .pre p{margin:.25rem 0 .75rem;color:rgba(255,255,255,.78);max-width:42rem}.pre__eyebrow{letter-spacing:.3em;text-transform:uppercase;font-size:.75rem;color:rgba(255,255,255,.6)}
-.pre__can{float:right;height:min(46vh,24rem);width:auto;margin:0 0 1rem 1rem}
+.pre__can{display:none;float:right;height:min(46vh,24rem);width:auto;margin:0 0 1rem 1rem}
 .pre ul{padding:0;list-style:none;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
 .pre li a{display:block;border:1px solid rgba(255,255,255,.25);border-radius:.5rem;padding:1rem;text-decoration:none}
 .pre dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1.5rem;margin:1rem 0}.pre dt{color:rgba(255,255,255,.6)}.pre dd{margin:0}
@@ -46,7 +48,7 @@ html,body{background:black}
 `;
 
 /** Without scripts the static page is the page: shown, over the studio's dark. */
-export const NOSCRIPT_CSS = `.pre{background:linear-gradient(#05070b,#0b1220 58%,#1d2c44 82%,#0a0f18) fixed}.pre__in{visibility:visible}`;
+export const NOSCRIPT_CSS = `.opening{display:none!important}.pre{background:linear-gradient(#05070b,#0b1220 58%,#1d2c44 82%,#0a0f18) fixed}.pre__in{visibility:visible}.pre__can{display:block}`;
 
 function header(): string {
   return `<header class="pre__bar"><a class="pre__brand" href="/">${escapeHtml(BRAND.name)}</a><nav aria-label="Primary">${NAV.map(([href, label]) => `<a href="${href}">${escapeHtml(label)}</a>`).join('')}</nav></header>`;
@@ -73,7 +75,7 @@ function body(route: SeoRoute): string {
       return `${header()}<main id="main">
 <div class="pre__eyebrow">${escapeHtml(BRAND.tagline)}</div>
 <h1>Grizzly Energy, natural energy drinks in eight flavors</h1>
-<img class="pre__can" src="${getProductThumbUrl(PRODUCTS[0])}" alt="Grizzly Energy Blue Raspberry can" width="187" height="491" fetchpriority="low">
+<img class="pre__can" src="${getProductThumbUrl(PRODUCTS[0])}" alt="Grizzly Energy Blue Raspberry can" width="187" height="491" loading="lazy">
 <p>${escapeHtml(BRAND.summary)}</p>
 <p>${escapeHtml(BADGES.join(' · '))} · ${escapeHtml(BRAND.origin)}</p>
 <h2>The range</h2>${range()}
@@ -89,7 +91,7 @@ function body(route: SeoRoute): string {
       return `${header()}<main id="main">
 <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/shop">Shop</a> / ${escapeHtml(product.name)}</nav>
 <h1>${escapeHtml(product.name)}</h1>
-<img class="pre__can" src="${getProductThumbUrl(product)}" alt="${escapeHtml(product.name)} can" width="187" height="491" fetchpriority="low">
+<img class="pre__can" src="${getProductThumbUrl(product)}" alt="${escapeHtml(product.name)} can" width="187" height="491" loading="lazy">
 <p>${escapeHtml(product.description)}</p>
 <h2>${escapeHtml(product.name)} facts</h2>
 <dl>${productFacts(product).map((f) => `<dt>${escapeHtml(f.label)}</dt><dd>${escapeHtml(f.value)}</dd>`).join('')}</dl>
@@ -124,6 +126,30 @@ function body(route: SeoRoute): string {
 /** The full static markup for a route: the styled shell and its content. */
 export function staticHtml(route: SeoRoute): string {
   return `<div class="pre" data-prerender><div class="pre__in">${body(route)}</div></div>`;
+}
+
+/**
+ * What a phone opens the home page on: the first can in its studio (see src/opening.ts). Upright phones only: the
+ * picture is not downloaded anywhere else. The place given here is where the live can stands to within a few pixels at
+ * any phone size (measured from 360x640 to 430x932); opening.ts closes the rest.
+ */
+const OPENING_MEDIA = '(max-width:767.98px) and (orientation:portrait)';
+export const OPENING_CSS = `
+.opening{display:none}
+@media ${OPENING_MEDIA}{
+.opening{display:block;position:fixed;top:0;left:0;right:0;height:100vh;height:100svh;z-index:9999;overflow:hidden;opacity:.999;background:black url(${openingBackdrop.image}) center/100% 100%;transition:opacity .48s ease .14s}
+.opening img{--h:100vh;position:absolute;top:calc(89px + var(--h)*.034);left:calc(50% + var(--h)*.0055);height:calc(var(--h)*.892 - 284px);width:auto;margin-left:calc((var(--h)*.892 - 284px)*${(-openingBackdrop.width / openingBackdrop.height / 2).toFixed(4)});transition:transform .3s cubic-bezier(.2,.7,.3,1)}
+@supports (height:100svh){.opening img{--h:100svh}}
+.opening i{position:absolute;left:50%;bottom:4.5rem;width:7rem;height:1px;margin-left:-3.5rem;background:rgba(255,255,255,.18);overflow:hidden;transition:opacity .2s}
+.opening i::after{content:'';position:absolute;inset:0;background:white;transform-origin:0 50%;animation:opening-line 6s cubic-bezier(.15,.7,.3,1) both}
+.opening.is-leaving{opacity:0;pointer-events:none}.opening.is-leaving i{opacity:0}
+}
+@keyframes opening-line{from{transform:scaleX(0)}to{transform:scaleX(.94)}}
+`;
+
+export function openingHtml(): string {
+  const { width, height } = openingBackdrop;
+  return `<div id="opening" class="opening" aria-hidden="true"><picture><source media="${OPENING_MEDIA}" type="image/webp" srcset="${versioned('/brand/opening/can.webp')}"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="${width}" height="${height}" fetchpriority="high" decoding="sync"></picture><i></i></div>`;
 }
 
 export { pageMeta };

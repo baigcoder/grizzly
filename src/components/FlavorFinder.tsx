@@ -51,7 +51,7 @@ const QUESTIONS = [
  * spinning the hero carousel to it and offering Add to bag. Scoring is a simple,
  * transparent mapping from the flavor descriptions, not a claim.
  */
-export const FlavorFinder: React.FC<FlavorFinderProps> = ({ isOpen, onClose, onRecommend }) => {
+export const FlavorFinder: React.FC<FlavorFinderProps> = React.memo(({ isOpen, onClose, onRecommend }) => {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
   const [added, setAdded] = useState(false);
@@ -127,7 +127,7 @@ export const FlavorFinder: React.FC<FlavorFinderProps> = ({ isOpen, onClose, onR
       )}
     </InfoDrawer>
   );
-};
+});
 
 function recommend(answers: number[]): number {
   const totals: Record<string, number> = {};

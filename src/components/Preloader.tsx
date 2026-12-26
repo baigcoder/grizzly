@@ -9,6 +9,8 @@ interface PreloaderProps {
   onLeave?: () => void;
   /** Shortest time the loader stays, so the count reads as a moment rather than a flash. */
   minDurationMs: number;
+  /** The page opens on a picture of the can (opening.ts): no logo, no count, and it leaves the moment the scene is ready. */
+  pictured?: boolean;
 }
 
 /**
@@ -20,7 +22,7 @@ interface PreloaderProps {
  *   (no attribute) = boot, before this runs  →  loading  →  ready (scene is up, minimum time not yet met)
  *   →  exit (wordmark lifting away)  →  complete (unmounted).  Routes that never get a loader read "none".
  */
-export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, minDurationMs }) => {
+export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, minDurationMs, pictured = false }) => {
   const [percent, setPercent] = useState(0);
   const [phase, setPhase] = useState<'loading' | 'leaving' | 'done'>('loading');
   const startedAt = useRef(performance.now());
@@ -41,6 +43,13 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
   }, []);
 
   useEffect(() => {
+    if (!pictured || !isReady) return;
+    setPercent(100);
+    setPhase((current) => (current === 'loading' ? 'leaving' : current));
+  }, [pictured, isReady]);
+
+  useEffect(() => {
+    if (pictured) return;
     let frame = 0;
     let value = 0;
     const tick = (now: number) => {
@@ -68,7 +77,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
       cancelAnimationFrame(frame);
       window.clearInterval(fallback);
     };
-  }, [minDurationMs]);
+  }, [minDurationMs, pictured]);
 
   useEffect(() => {
     if (phase !== 'leaving') return;
@@ -102,7 +111,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
   const filling = percent > 90 ? 'is-full' : percent > 0 ? 'is-filling' : '';
   return (
     <div
-      className={`loader ${filling} ${phase === 'leaving' ? 'is-leaving' : ''}`}
+      className={`loader ${filling} ${pictured ? 'is-pictured' : ''} ${phase === 'leaving' ? 'is-leaving' : ''}`}
       role="progressbar"
       aria-label={`Loading ${BRAND.name}`}
       aria-valuemin={0}

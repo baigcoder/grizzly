@@ -37,7 +37,8 @@ import { useHomeScroll } from './hooks/useHomeScroll';
 import { useCanKeys } from './hooks/useCanKeys';
 import { isLowPowerDevice, pickQuality, readDeviceSignals } from './webgl/devicePower';
 import { scrollVar } from './hooks/scrollVar';
-import { versioned } from './data/assetVersion';
+import { dropOpening, hasOpening, leaveOpening } from './opening';
+import { STUDIO_FILE, versioned } from './data/assetVersion';
 
 const pageLoaders: (() => Promise<unknown>)[] = [];
 
@@ -179,6 +180,24 @@ function getInitialFlavorIndex(): number {
 
 
 
+const loadScene = () => import('./webgl/sceneManager');
+
+/** Everything the scene's first frame needs, asked for at once: its code, the transcoder, the reflections and the labels
+    of the cans it opens on (on the home page the centre can and its two neighbours). */
+function warmScene(route: AppRoute) {
+  const count = FLAVORS.length;
+  const product = route.type === 'PRODUCT' ? FLAVORS.findIndex((flavor) => flavor.id === route.slug) : -1;
+  const centre = product >= 0 ? product : getInitialFlavorIndex();
+  const labels = route.type === 'HOME' ? [centre, (centre + 1) % count, (centre + count - 1) % count] : [centre];
+  void loadScene().catch(() => undefined); // (the effect that builds the scene handles a failure)
+  ['/basis/basis_transcoder.js', '/basis/basis_transcoder.wasm'].forEach(preloadForScene);
+  if (isLowPowerDevice()) preloadForScene(versioned(STUDIO_FILE));
+  labels.forEach((index) => preloadForScene(versioned(`/textures/grizzly/ktx2/${FLAVORS[index].id}-1k.ktx2`)));
+}
+
+// Before React has drawn anything: waiting for the page's first effects cost a phone half a second.
+if (typeof window !== 'undefined' && wantsScene(parseCurrentRoute())) warmScene(parseCurrentRoute());
+
 export const App: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneManagerRef = useRef<SceneManager | null>(null);
@@ -195,6 +214,11 @@ export const App: React.FC = () => {
   }, [loaderMode]);
   const [activeIndex, setActiveIndex] = useState<number>(getInitialFlavorIndex);
   const initialFlavorIndexRef = useRef(activeIndex);
+  // Phones: the home page opens on a picture of the first can (a link to another flavor keeps the black loader).
+  const [isPictured] = useState(() => loaderMode === 'cinematic' && activeIndex === 0 && hasOpening());
+  useEffect(() => {
+    if (!isPictured) dropOpening();
+  }, [isPictured]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isFinderOpen, setIsFinderOpen] = useState(false);
   const [webGlAvailable, setWebGlAvailable] = useState(true);
@@ -281,18 +305,15 @@ export const App: React.FC = () => {
     let cancelled = false;
     let readyTimer = 0;
     let teardown: () => void = () => {};
-    const startRoute = parseCurrentRoute();
-    const productFlavor = startRoute.type === 'PRODUCT' ? FLAVORS.find((flavor) => flavor.id === startRoute.slug)?.id : undefined;
-    const firstFlavor = productFlavor ?? FLAVORS[initialFlavorIndexRef.current % FLAVORS.length].id;
-    ['/basis/basis_transcoder.js', '/basis/basis_transcoder.wasm', versioned(`/textures/grizzly/ktx2/${firstFlavor}-1k.ktx2`)].forEach(preloadForScene);
+    warmScene(parseCurrentRoute());
     performance.mark('grizzly:scene-import-start');
-    import('./webgl/sceneManager')
+    loadScene()
       .then(async ({ SceneManager, prepareSceneParts }) => {
         if (cancelled) return;
         performance.mark('grizzly:scene-import-end');
         // Let the loader and the page's first paint land before the (long) scene construction starts: the
         // text must never wait for WebGL.
-        await afterNextPaint();
+        if (!isPictured) await afterNextPaint(); // (the picture has been on screen since the HTML arrived)
         await prepareSceneParts();
         if (cancelled) return;
         const sm = new SceneManager(canvas);
@@ -315,7 +336,7 @@ export const App: React.FC = () => {
         sm.setMix(mixRef.current.size, mixRef.current.slots);
         sm.setMixStage(mixStageRef.current);
         // The cans are only held back for the loader's cinematic; a scene created later has no loader to release them.
-        if (initial.type === 'HOME' && loaderMode === 'cinematic') sm.armIntro();
+        if (initial.type === 'HOME' && loaderMode === 'cinematic') sm.armIntro(isPictured);
         // While the ring travels to a chosen flavor it passes the ones in between: those are not selections, so only
         // the flavor the ring is heading for becomes active (the slider announces the choice at once, not on arrival).
         const unsubscribe = sm.carousel.onChanged(({ index }) => {
@@ -349,7 +370,7 @@ export const App: React.FC = () => {
       window.clearTimeout(readyTimer);
       teardown();
     };
-  }, [sceneWanted, loaderMode]);
+  }, [sceneWanted, loaderMode, isPictured]);
 
   // Once the first page is up and the browser is idle, fetch the other pages one by one, so opening one never waits.
   useEffect(() => {
@@ -527,6 +548,18 @@ export const App: React.FC = () => {
     [scrollToElement]
   );
 
+  // Stable callbacks: the sections and the chrome are memoised, so a change of chapter re-renders only what it changes.
+  const goHome = useCallback(() => (isHome ? scrollToSection('gamme') : navigate('/')), [isHome, navigate, scrollToSection]);
+  const goShop = useCallback(() => navigate('/shop'), [navigate]);
+  const viewProduct = useCallback((slug: string) => navigate(`/products/${slug}`), [navigate]);
+  const goToBenefit = useCallback((index: number) => scrollToSection(`benefits-${index + 1}`), [scrollToSection]);
+  const previousFlavor = useCallback(() => stepFlavor(-1), [stepFlavor]);
+  const nextFlavor = useCallback(() => stepFlavor(1), [stepFlavor]);
+  const toggleMenu = useCallback(() => setIsMenuOpen((open) => !open), []);
+  const openBag = useCallback(() => toggleCart(true), [toggleCart]);
+  const closeBag = useCallback(() => toggleCart(false), [toggleCart]);
+  const closeFinder = useCallback(() => setIsFinderOpen(false), []);
+
   const goToSection = useCallback(
     (sectionId: string) => (isHome ? scrollToSection(sectionId) : navigate(`/#${sectionId}`)),
     [isHome, navigate, scrollToSection]
@@ -610,7 +643,10 @@ export const App: React.FC = () => {
     mixStageRef.current = element;
     sceneManagerRef.current?.setMixStage(element);
   }, []);
-  const handlePreloaderLeave = useCallback(() => sceneManagerRef.current?.playIntro(), []);
+  const handlePreloaderLeave = useCallback(() => {
+    leaveOpening(() => sceneManagerRef.current?.heroCanBox() ?? null);
+    sceneManagerRef.current?.playIntro();
+  }, []);
   const handleTilt = useCallback((x: number, y: number) => sceneManagerRef.current?.setDeviceTilt(x, y), []);
   const highlightBenefit = useCallback((index: number) => sceneManagerRef.current?.setBenefitGlow(index), []);
 
@@ -622,6 +658,7 @@ export const App: React.FC = () => {
           isReady={isReady}
           onDone={handlePreloaderDone}
           onLeave={handlePreloaderLeave}
+          pictured={isPictured}
           minDurationMs={loaderMode === 'product' ? PRODUCT_LOADER_MS : MIN_LOADER_MS}
         />
       )}
@@ -656,15 +693,15 @@ export const App: React.FC = () => {
 
       <SiteHeader
         isMenuOpen={isMenuOpen}
-        onToggleMenu={() => setIsMenuOpen((open) => !open)}
-        onNavigateHome={() => (isHome ? scrollToSection('gamme') : navigate('/'))}
-        onOpenBag={() => toggleCart(true)}
-        onShop={() => navigate('/shop')}
+        onToggleMenu={toggleMenu}
+        onNavigateHome={goHome}
+        onOpenBag={openBag}
+        onShop={goShop}
       />
       <MenuDrawer isOpen={isMenuOpen} onClose={() => setIsMenuOpen(false)} items={menuItems} activeKey={menuActiveKey} canSlug={FLAVORS[activeIndex % FLAVORS.length].id} />
-      <FlavorFinder isOpen={isFinderOpen} onClose={() => setIsFinderOpen(false)} onRecommend={handleRecommend} />
+      <FlavorFinder isOpen={isFinderOpen} onClose={closeFinder} onRecommend={handleRecommend} />
 
-      <CartDrawer isOpen={isCartOpen} onClose={() => toggleCart(false)} onNavigate={navigate} />
+      <CartDrawer isOpen={isCartOpen} onClose={closeBag} onNavigate={navigate} />
 
       {route.type === 'CART' ? (
         <main id="main" className="page">
@@ -726,18 +763,18 @@ export const App: React.FC = () => {
             activeIndex={activeIndex}
             isActive={scene === 'hero'}
             onSelectFlavor={selectFlavor}
-            onPrev={() => stepFlavor(-1)}
-            onNext={() => stepFlavor(1)}
+            onPrev={previousFlavor}
+            onNext={nextFlavor}
           />
-          <ProfileSection activeIndex={activeIndex} isActive={scene === 'flavor' || isRehearsing} onViewDetails={(slug) => navigate(`/products/${slug}`)} />
+          <ProfileSection activeIndex={activeIndex} isActive={scene === 'flavor' || isRehearsing} onViewDetails={viewProduct} />
           <BenefitsSection
             activeChapter={chapter}
             isRehearsing={isRehearsing}
             showRail={scene === 'flavor' || scene === 'benefit' || isRehearsing}
-            onNavigateChapter={(index) => scrollToSection(`benefits-${index + 1}`)}
+            onNavigateChapter={goToBenefit}
           />
           <ArgumentSection isActive={scene === 'argument'} />
-          <FullGammeSection isActive={scene === 'lineup' || isRehearsing} onShop={() => navigate('/shop')} />
+          <FullGammeSection isActive={scene === 'lineup' || isRehearsing} onShop={goShop} />
           <HomeReviews />
           <FaqSection isActive={sectionIndex >= 8} />
           <NewsletterFooter onNavigate={navigate} />

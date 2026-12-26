@@ -5,7 +5,8 @@ import { audioManager } from '../audio/audioManager';
 import { SATIN_GLOSS, createCanMesh, disposeCanMaterials, getCanSurface, setCanFocus, setCanAccent, setCanFinish } from './canModel';
 import { disposeCanGeometry, getCanGeometry, setHandheldDetail } from './canGeometry';
 import { LabelTextures } from './labelTextures';
-import { createStudioEnvironments, type StudioEnvironments } from './studioEnv';
+import { STUDIO_FILE, versioned } from '../data/assetVersion';
+import { createStudioEnvironments, loadStudioFile, type StudioEnvironments } from './studioEnv';
 import { Stage, type StageParams } from './stage';
 import { applyTone } from './tone';
 import { enableStudioTurn, studioTurn } from './liveLight';
@@ -76,7 +77,11 @@ export type QualityLevel = 'HIGH' | 'MEDIUM' | 'LOW';
 
 /** Builds the can's shape ahead of the scene, in its own turn, so the page gets a breath in between. */
 export async function prepareSceneParts() {
-  if (isLowPowerDevice()) setHandheldDetail();
+  if (isLowPowerDevice()) {
+    setHandheldDetail();
+    // the reflections come ready-made; a slow link does not hold the scene up for them (they are then drawn here)
+    await Promise.race([loadStudioFile(versioned(STUDIO_FILE)), new Promise((resolve) => window.setTimeout(resolve, 1500))]);
+  }
   getCanGeometry();
   await new Promise((resolve) => window.setTimeout(resolve, 0));
 }
@@ -324,6 +329,7 @@ export class SceneManager {
 
   // Intro: cans rise into the ring after the loader.
   private introArmedAt = -1;
+  private centreShown = false;
   private introStart = -1e9;
   public onRoar: (() => void) | null = null;
 
@@ -500,7 +506,7 @@ export class SceneManager {
     this.camera.position.set(0, 0, 14);
     can.visible = true;
     let best = Infinity;
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       const start = performance.now();
       this.renderer.render(this.scene, this.camera);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // waits until the frame is really drawn
@@ -636,12 +642,12 @@ export class SceneManager {
     // Phones: the benefit close-ups blow the label up past what the light ETC1S 2k holds (its text turned soft and
     // blocky), so a close-up takes the full-quality 2k.
     if (closeUp && this.isLowPower && !this.dataSaver) void this.labels.ensureAlbedo(focusFlavor, 2);
-    // ...and fetches it ahead, at the first idle moment, so the label is decoded before
+    // ...and fetches it ahead, soon after the light one is on, so the label is decoded before
     // the first swipe reaches the close-ups (loaded on arrival, its download and transcode landed mid-glide: the can
     // stalled and the scroll hitched)
     if (!closeUp && this.isLowPower && !this.dataSaver) {
-      // the first touch, or four seconds of looking at the hero, whichever comes first
-      void Promise.race([this.engaged, new Promise<void>((resolve) => window.setTimeout(resolve, 4000))]).then(() => {
+      // (never on the first touch: that put a 1.2 MB label on the phone's hands just as the can began to move)
+      void this.labels.ensureAlbedo(focusFlavor, 1).then(() => {
         const ahead = () => void this.labels.ensureAlbedo(this.carousel.getIndex(), 2);
         const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
         if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(ahead, { timeout: 3000 });
@@ -696,8 +702,12 @@ export class SceneManager {
     return THREE.MathUtils.clamp(this.currentTimelineProgress * (SCENE_SEQUENCE.length - 1) - (SCENE_SEQUENCE.length - 2), 0, 1);
   }
 
-  /** Holds the hero cans below frame until playIntro() (called when the loader leaves). */
-  public armIntro() {
+  /**
+   * Holds the hero cans below frame until playIntro() (called when the loader leaves). With `centreShown` the centre can
+   * already stands in its place: a phone opens on a picture of it (opening.ts) and only its neighbours rise.
+   */
+  public armIntro(centreShown = false) {
+    this.centreShown = centreShown;
     if (this.reducedMotion) return;
     this.introArmedAt = performance.now();
     this.introStart = Number.POSITIVE_INFINITY;
@@ -720,6 +730,29 @@ export class SceneManager {
   public featuredCanIndex() {
     const count = this.cans.length;
     return ((Math.round(this.carousel.position / this.carousel.spacing) % count) + count) % count;
+  }
+
+  /** The box the centre hero can fills on screen as last posed (CSS px), measured from its own shape. */
+  public heroCanBox() {
+    const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    const point = new THREE.Vector3();
+    this.camera.updateMatrixWorld();
+    const can = this.cans[this.featuredCanIndex()];
+    can.updateMatrixWorld(true);
+    can.traverse((object) => {
+      const position = (object as THREE.Mesh).geometry?.getAttribute('position');
+      if (!position) return;
+      for (let i = 0; i < position.count; i += 1) {
+        point.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld).project(this.camera);
+        const x = (point.x * 0.5 + 0.5) * this.viewWidth;
+        const y = (0.5 - point.y * 0.5) * this.viewHeight;
+        box.left = Math.min(box.left, x);
+        box.right = Math.max(box.right, x);
+        box.top = Math.min(box.top, y);
+        box.bottom = Math.max(box.bottom, y);
+      }
+    });
+    return box;
   }
 
   /** Cracks the centre hero can open (click on it, or the O key). Only while the hero ring is on screen. */
@@ -1236,7 +1269,8 @@ export class SceneManager {
     const hadRoute = this.routeSet;
     this.routeMode = mode;
     this.routeSet = true;
-    if (mode === 'HOME' || mode === 'MIX') this.labelled = Promise.all(FLAVORS.map((_, index) => this.labels.ensureAlbedo(index, 0)));
+    if (mode === 'HOME') this.loadRingLabels();
+    if (mode === 'MIX') this.labelled = Promise.all(FLAVORS.map((_, index) => this.labels.ensureAlbedo(index, 0)));
     this.pack?.reset();
     this.stagePackCount = 1;
     if (mode === 'MIX') {
@@ -1355,6 +1389,24 @@ export class SceneManager {
     return turn.t < 1 ? smooth(smooth(turn.t)) * Math.PI * 2 : 0;
   }
 
+  /**
+   * The small label of every flavor. A phone shows three cans at a time, so it opens once those three wear theirs; the
+   * other five follow straight after, one behind the other, well before a swipe can reach them.
+   */
+  private loadRingLabels() {
+    const count = FLAVORS.length;
+    const centre = this.carousel.getIndex();
+    if (!this.isLowPower) {
+      this.labelled = Promise.all(FLAVORS.map((_, index) => this.labels.ensureAlbedo(index, 0)));
+      return;
+    }
+    const first = [centre, centre + 1, centre + count - 1].map((index) => this.labels.ensureAlbedo(index % count, 0));
+    this.labelled = Promise.all(first);
+    void this.labelled.then(async () => {
+      for (let step = 2; step <= count - 2; step += 1) await this.labels.ensureAlbedo((centre + step) % count, 0);
+    });
+  }
+
   public setInitialFlavor(index: number) {
     const normalized = ((index % FLAVORS.length) + FLAVORS.length) % FLAVORS.length;
     const position = normalized * this.carousel.spacing;
@@ -1363,6 +1415,7 @@ export class SceneManager {
     this.carouselVelocity = 0;
     this.carousel.lastIndex = normalized;
     this.lastAccentIndex = -1;
+    if (this.routeSet && this.routeMode === 'HOME') this.loadRingLabels();
   }
 
   /**
@@ -2127,7 +2180,7 @@ export class SceneManager {
         canRotY += below * 1.8;
       }
 
-      if (this.introStart > -1e8) {
+      if (this.introStart > -1e8 && !(this.centreShown && stepDist < 0.5)) {
         const rise = this.introProgress(time, stepDist);
         // held until the loader leaves
         if (this.introStart === Number.POSITIVE_INFINITY) can.visible = false;

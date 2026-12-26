@@ -14,7 +14,7 @@ interface ProfileSectionProps {
  * live in StageBackdrop, behind the can), the big tilted can (WebGL) in the centre.
  * The benefit icon rail on the right is shared with the benefit chapters.
  */
-export const ProfileSection: React.FC<ProfileSectionProps> = ({ activeIndex, isActive, onViewDetails }) => {
+export const ProfileSection: React.FC<ProfileSectionProps> = React.memo(({ activeIndex, isActive, onViewDetails }) => {
   const flavor = FLAVORS[activeIndex % FLAVORS.length];
 
   return (
@@ -42,4 +42,4 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ activeIndex, isA
       </div>
     </section>
   );
-};
+});

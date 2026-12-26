@@ -14,7 +14,7 @@ const LIMITED = PRODUCTS.filter((product) => product.edition);
  * hero or the story): a small card in the corner where the visitor picks a can and adds it to the bag right there, or
  * opens /limited. Closing or following it hides it for the rest of this visit (sessionStorage).
  */
-export const LimitedTeaser: React.FC<{ isActive: boolean; onNavigate: (url: string) => void }> = ({ isActive, onNavigate }) => {
+export const LimitedTeaser: React.FC<{ isActive: boolean; onNavigate: (url: string) => void }> = React.memo(({ isActive, onNavigate }) => {
   const [visible, setVisible] = useState(false);
   const [pick, setPick] = useState(0);
   const [added, setAdded] = useState(false);
@@ -117,4 +117,4 @@ export const LimitedTeaser: React.FC<{ isActive: boolean; onNavigate: (url: stri
       </button>
     </aside>
   );
-};
+});

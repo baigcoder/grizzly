@@ -8,7 +8,7 @@ interface FaqSectionProps {
 }
 
 /** Giant left-aligned title, then a centred accordion (first answer open). */
-export const FaqSection: React.FC<FaqSectionProps> = ({ isActive }) => {
+export const FaqSection: React.FC<FaqSectionProps> = React.memo(({ isActive }) => {
   const [openId, setOpenId] = useState<string | null>(FAQ_ITEMS[0]?.id ?? null);
 
   return (
@@ -57,4 +57,4 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ isActive }) => {
       </div>
     </section>
   );
-};
+});

@@ -18,7 +18,7 @@ const MAGNET_MAX = 10; // px
  * All transforms are written in one rAF loop; nothing re-renders React.
  * Skipped for reduced motion; the ring only appears for fine pointers.
  */
-export const PointerFX: React.FC<PointerFXProps> = ({ onTilt }) => {
+export const PointerFX: React.FC<PointerFXProps> = React.memo(({ onTilt }) => {
   const ringRef = useRef<HTMLDivElement>(null);
   const onTiltRef = useRef(onTilt);
   onTiltRef.current = onTilt;
@@ -135,4 +135,4 @@ export const PointerFX: React.FC<PointerFXProps> = ({ onTilt }) => {
   }, []);
 
   return <div ref={ringRef} className="cursor-ring" aria-hidden="true" />;
-};
+});

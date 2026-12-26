@@ -55,16 +55,84 @@ class Room {
   }
 }
 
+/** A prefiltered studio: drawn on this device (a render target) or ready-made from the file (see loadStudioFile). */
+export interface StudioEnvironment {
+  texture: THREE.Texture;
+  dispose: () => void;
+}
+
 export interface StudioEnvironments {
   /** Reflected by the printed label (and everything without its own map). */
-  studio: THREE.WebGLRenderTarget;
+  studio: StudioEnvironment;
   /** Reflected by the bare aluminium ends: the same rig, crisper and with more contrast. */
-  metal: THREE.WebGLRenderTarget;
+  metal: StudioEnvironment;
+}
+
+/** Size of the ready-made studios: a 128 cube, as scripts/build-studio.mjs writes them. */
+const FILE_WIDTH = 384;
+const FILE_HEIGHT = 512;
+let ready: ReturnType<typeof readStudioFile> | null = null;
+
+/** Undoes scripts/build-studio.mjs (the format is described there): RGBA 16-bit floats, one array per studio. */
+export function readStudioFile(bytes: Uint8Array, width = FILE_WIDTH, height = FILE_HEIGHT) {
+  const count = width * height;
+  if (bytes.length !== count * 12) throw new Error('unexpected studio file size');
+  const steps = new Uint16Array(count);
+  return [0, 1].map((room) => {
+    const pixels = new Uint16Array(count * 4).fill(0x3c00); // 1.0: alpha stays opaque
+    for (let channel = 0; channel < 3; channel += 1) {
+      const start = (room * 3 + channel) * count * 2;
+      for (let i = 0; i < count; i += 1) {
+        const code = bytes[start + i] | (bytes[start + count + i] << 8);
+        const x = i % width;
+        const guess = (x ? steps[i - 1] : 0) + (i >= width ? steps[i - width] : 0) - (x && i >= width ? steps[i - width - 1] : 0);
+        steps[i] = guess + ((code >> 1) ^ -(code & 1));
+        const before = channel ? pixels[i * 4 + channel - 1] >> 3 : 0;
+        pixels[i * 4 + channel] = ((steps[i] + before) & 0xffff) << 3;
+      }
+    }
+    return pixels;
+  });
+}
+
+/** Phones: fetches the ready-made studios, so building the scene does not have to draw them. Never rejects: without
+    the file (or a browser that cannot unzip it) they are drawn as before. */
+export async function loadStudioFile(url: string): Promise<void> {
+  if (ready || typeof DecompressionStream === 'undefined') return;
+  try {
+    const response = await fetch(url, { credentials: 'same-origin' });
+    if (!response.ok || !response.body) return;
+    const unzipped = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    ready = readStudioFile(new Uint8Array(unzipped));
+  } catch {
+    ready = null;
+  }
+}
+
+function fromFile(pixels: ReturnType<typeof readStudioFile>[number]): StudioEnvironment {
+  const texture = new THREE.DataTexture(pixels, FILE_WIDTH, FILE_HEIGHT, THREE.RGBAFormat, THREE.HalfFloatType);
+  texture.mapping = THREE.CubeUVReflectionMapping as THREE.Mapping; // (missing from three's own list of mappings)
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return { texture, dispose: () => texture.dispose() };
+}
+
+/** The two studios: from the file when it has been loaded, else drawn here. Dispose each when done. */
+export function createStudioEnvironments(renderer: THREE.WebGLRenderer): StudioEnvironments {
+  if (ready) return { studio: fromFile(ready[0]), metal: fromFile(ready[1]) };
+  return drawStudioEnvironments(renderer);
 }
 
 /** Builds both rooms with one prefilter. Dispose each target when done; rebuild after a lost WebGL context. */
-export function createStudioEnvironments(renderer: THREE.WebGLRenderer): StudioEnvironments {
+export function drawStudioEnvironments(renderer: THREE.WebGLRenderer, cube = 256) {
   const pmrem = new THREE.PMREMGenerator(renderer);
+  if (cube !== 256) {
+    // three fixes a scene's reflections at 256; the ready-made file is smaller
+    const sized = pmrem as unknown as { _setSize: (size: number) => void };
+    const setSize = sized._setSize.bind(pmrem);
+    sized._setSize = () => setSize(cube);
+  }
 
   const studio = new Room(SCENE_COLOR.black);
   // a tall box in front, to the left, bright in the middle and gone at its edges: it rolls across the metallic ink as a

@@ -24,6 +24,10 @@
   pointer-events: none;
 }
 
+/* A phone opens on a picture of the can instead (opening.ts): the loader only holds the page still. */
+.loader.is-pictured { background: none; }
+.loader.is-pictured .loader__stage { display: none; }
+
 .loader__stage {
   display: flex;
   flex-direction: column;

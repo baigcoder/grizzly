@@ -18,6 +18,17 @@ work stands, what is still wrong, and how to check your own changes.
 
 **What changed on December 26, newest first**
 
+- **Phones open on a picture of the can.** The home page's HTML carries a photograph of the first can
+  (`openingHtml` in `staticPage.ts`, `src/opening.ts`); the live can takes its exact place when the scene is ready and
+  its neighbours rise. Upright phones only; a link to another flavor and every wider screen keep the black loader.
+  Remake it with `node scripts/build-opening.mjs` after the can, the lights or the hero pose change, and bump `ART_VERSION`.
+- **Less to wait for on a phone.** It opens once the three visible cans have their labels (it waited for all eight), the
+  reflections come from a 102 KB file (`scripts/build-studio.mjs`; remake it when the lights in `studioEnv.ts` change),
+  and the scene's downloads start before React draws (`warmScene`).
+  Simulated phone, processor slowed 4 times, 9 Mbps: can on screen after 0.7 s (was 4.2 s), usable after about 3.6 to 3.9 s
+  (was 4.2 s); at 3 Mbps 1.6 s (was 6.0 s) and 5.1 s (was 6.0 s).
+- **First swipe.** The scroll's CSS variables are no longer inherited (`@property` in `home.css`; 30 elements were
+  restyled on every frame), the sections are memoised, and the close-up label no longer starts loading on first touch.
 - **Phones draw far less for the same look.** The client reported lag on a real Android phone (Chrome). Cans use about 70%
   fewer triangles (`setHandheldDetail`), the backdrop is drawn after the cans (`stage.ts`), one faint light and the
   body's anisotropy are dropped, and the sharpness is chosen once under the loader by timing a can (`fitPixelRatio`).

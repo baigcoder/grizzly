@@ -16,7 +16,7 @@ interface FullGammeSectionProps {
  * The finale: every can on a mountain-shaped lineup (WebGL), each lit in its own colour, with one
  * clear button to shop. The list names the range for assistive tech and crawlers.
  */
-export const FullGammeSection: React.FC<FullGammeSectionProps> = ({ isActive, onShop }) => {
+export const FullGammeSection: React.FC<FullGammeSectionProps> = React.memo(({ isActive, onShop }) => {
   const { t } = useLocale();
   return (
   <section id="full-gamme" className={`home-section lineup ${isActive ? 'is-active' : ''}`} aria-labelledby="lineup-title">
@@ -41,4 +41,4 @@ export const FullGammeSection: React.FC<FullGammeSectionProps> = ({ isActive, on
     </div>
   </section>
   );
-};
+});

@@ -6,7 +6,7 @@ import { REVIEWS } from '../data/brand';
  * rating above them. Renders nothing until real reviews are supplied (never placeholder quotes). Not a home-section,
  * so the scroll story, the paging and the 3D timeline are untouched.
  */
-export const HomeReviews: React.FC = () => {
+export const HomeReviews: React.FC = React.memo(() => {
   if (REVIEWS.length === 0) return null;
   const average = REVIEWS.reduce((sum, review) => sum + review.rating, 0) / REVIEWS.length;
   return (
@@ -26,4 +26,4 @@ export const HomeReviews: React.FC = () => {
       </ul>
     </section>
   );
-};
+});

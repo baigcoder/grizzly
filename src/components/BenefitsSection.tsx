@@ -18,7 +18,7 @@ interface BenefitsSectionProps {
  * and copy; the WebGL can turns dark and lights only the matching block of its
  * label's right panel. The icon rail on the right navigates between chapters.
  */
-export const BenefitsSection: React.FC<BenefitsSectionProps> = ({ activeChapter, showRail, isRehearsing, onNavigateChapter }) => (
+export const BenefitsSection: React.FC<BenefitsSectionProps> = React.memo(({ activeChapter, showRail, isRehearsing, onNavigateChapter }) => (
   <>
     <nav
       className={`benefit-rail ${showRail ? 'is-visible' : ''}`}
@@ -80,4 +80,4 @@ export const BenefitsSection: React.FC<BenefitsSectionProps> = ({ activeChapter,
       </section>
     ))}
   </>
-);
+));

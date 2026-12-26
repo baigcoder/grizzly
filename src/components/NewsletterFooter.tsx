@@ -13,7 +13,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * product), then the newsletter sign-up. There is no mailing backend yet, so nothing is sent or stored: the form
  * validates the address and then says so plainly (never claims a subscription that didn't happen).
  */
-export const NewsletterFooter: React.FC<{ onNavigate?: (url: string) => void }> = ({ onNavigate }) => {
+export const NewsletterFooter: React.FC<{ onNavigate?: (url: string) => void }> = React.memo(({ onNavigate }) => {
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState('');
@@ -109,7 +109,7 @@ export const NewsletterFooter: React.FC<{ onNavigate?: (url: string) => void }> 
       </div>
     </section>
   );
-};
+});
 
 const FOOTER_LINKS: Array<[string, string]> = [
   ['/shop', 'Shop'],
@@ -121,7 +121,7 @@ const FOOTER_LINKS: Array<[string, string]> = [
 ];
 
 /** Page footer (contentinfo): the brand and its claim, every page, the confirmed trust points, then legal / social. */
-export const SiteFooter: React.FC<{ onNavigate?: (url: string) => void }> = ({ onNavigate }) => (
+export const SiteFooter: React.FC<{ onNavigate?: (url: string) => void }> = React.memo(({ onNavigate }) => (
   <footer id="site-footer" className="site-footer">
     <div className="site-footer__brand">
       <p className="site-footer__wordmark display">{BRAND.wordmark.join(' ')}</p>
@@ -157,4 +157,4 @@ export const SiteFooter: React.FC<{ onNavigate?: (url: string) => void }> = ({ o
       {!isTodo(BRAND.social.instagram) && <a className="button-outline" href={BRAND.social.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>}
     </nav>
   </footer>
-);
+));
