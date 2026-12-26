@@ -3,7 +3,7 @@ import { FLAVORS } from '../data/flavors';
 import { LABEL } from '../data/brand';
 import { audioManager } from '../audio/audioManager';
 import { SATIN_GLOSS, createCanMesh, disposeCanMaterials, getCanSurface, setCanFocus, setCanAccent, setCanFinish } from './canModel';
-import { disposeCanGeometry } from './canGeometry';
+import { disposeCanGeometry, getCanGeometry, setHandheldDetail } from './canGeometry';
 import { LabelTextures } from './labelTextures';
 import { createStudioEnvironments, type StudioEnvironments } from './studioEnv';
 import { Stage, type StageParams } from './stage';
@@ -24,7 +24,7 @@ import { CAN } from './canDimensions';
 import { MOTION_RATE, damp } from './motionVocabulary';
 import { CanPhysics } from './canPhysics';
 import { SCENE_COLOR } from './palette';
-import { readDeviceSignals, wantsRichCan } from './devicePower';
+import { isLowPowerDevice, readDeviceSignals, wantsRichCan } from './devicePower';
 import { NOTICE_LAYOUT_EVENT } from '../components/noticeLayout';
 import { swipeAxis } from '../hooks/swipeAxis';
 
@@ -33,6 +33,9 @@ export type { SceneMode, SceneStateConfig };
 
 /** UV rects (u0, v0, u1, v1) of the four benefit blocks on the label's side panel (grizzly.json). */
 const LINEUP_PHONE_LIFT = 0.9;
+/** Phones: the drawing time one frame may take, and the lowest density a can still looks crisp at. */
+const PHONE_FRAME_MS = 11;
+const PHONE_MIN_RATIO = 1.5;
 /** Where the loop's empty studio lets the camera change place (see loopProgress). */
 const LOOP_CUT = 0.56;
 /** Blended across the loop; everything else changes at the cut. */
@@ -70,6 +73,13 @@ const wrap = (value: number, min: number, max: number) => {
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export type QualityLevel = 'HIGH' | 'MEDIUM' | 'LOW';
+
+/** Builds the can's shape ahead of the scene, in its own turn, so the page gets a breath in between. */
+export async function prepareSceneParts() {
+  if (isLowPowerDevice()) setHandheldDetail();
+  getCanGeometry();
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+}
 
 export class SceneManager {
   public currentMode: SceneMode = 'hero-carousel';
@@ -384,6 +394,7 @@ export class SceneManager {
 
     this.environments = createStudioEnvironments(this.renderer);
     this.scene.environment = this.environments.studio.texture;
+    if (this.isLowPower) setHandheldDetail();
     this.setupLights();
     this.setupSceneObjects();
 
@@ -417,7 +428,9 @@ export class SceneManager {
     await this.compile();
     if (this.disposed) return;
     this.rehearse();
+    if (this.isLowPower) this.fitPixelRatio();
     this.lastTime = performance.now();
+    this.govReadyAt = this.lastTime + 4000;
     this.animate(this.lastTime);
     this.preparePacks(this.routeMode === 'MIX' ? 0 : this.routeMode === 'PRODUCT' ? 1200 : 4500);
   }
@@ -433,7 +446,8 @@ export class SceneManager {
   private preparePacks(wait: number) {
     window.setTimeout(() => {
       if (this.disposed || this.packsStarted) return;
-      if (wait > 0 && performance.now() - this.lastActivityAt < 700) {
+      const quiet = this.isLowPower && this.routeMode === 'HOME' ? 5000 : 700;
+      if (wait > 0 && performance.now() - this.lastActivityAt < quiet) {
         this.preparePacks(700); // someone is scrolling: try again when it is quiet
         return;
       }
@@ -457,6 +471,46 @@ export class SceneManager {
       ),
       new Promise<void>((resolve) => window.setTimeout(resolve, 10_000)),
     ]);
+  }
+
+  /** Resolves in the next still moment: no finger down, no scroll, no ring travel, the entrance over. Six seconds at most. */
+  private whenStill() {
+    const start = performance.now();
+    return new Promise<void>((resolve) => {
+      const check = () => {
+        const now = performance.now();
+        const still = !this.isPointerDown && now - this.lastActivityAt > 260 && this.introStart < now - 2000;
+        if (still || this.disposed || now - start > 6000) resolve();
+        else window.setTimeout(check, 120);
+      };
+      check();
+    });
+  }
+
+  /**
+   * Phones: how sharp this graphics chip can draw and still keep 60 frames a second, found once under the loader by
+   * timing one close-up can. A fast phone keeps the full 2x; a slow one starts at the density it can hold, instead of
+   * stuttering until the governor notices.
+   */
+  private fitPixelRatio() {
+    const can = this.cans[0];
+    const gl = this.renderer.getContext();
+    const pixel = new Uint8Array(4);
+    const { x, y, z } = this.camera.position;
+    this.camera.position.set(0, 0, 14);
+    can.visible = true;
+    let best = Infinity;
+    for (let i = 0; i < 5; i += 1) {
+      const start = performance.now();
+      this.renderer.render(this.scene, this.camera);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // waits until the frame is really drawn
+      if (i > 0) best = Math.min(best, performance.now() - start);
+    }
+    can.visible = false;
+    this.camera.position.set(x, y, z);
+    const ratio = this.renderer.getPixelRatio();
+    const fit = ratio * Math.sqrt(PHONE_FRAME_MS / Math.max(best, 1));
+    this.setPixelRatio(Math.min(ratio, Math.max(PHONE_MIN_RATIO, Math.round(fit * 20) / 20)));
   }
 
   private rehearse() {
@@ -491,7 +545,8 @@ export class SceneManager {
 
     this.fillLight = new THREE.DirectionalLight(SCENE_COLOR.softFill, 0.18);
     this.fillLight.position.set(2.6, -0.6, 4.0);
-    this.scene.add(this.fillLight);
+    // phones: every light is worked out again for every pixel, so this faint one joins the sky light (updateStage)
+    if (!this.isLowPower) this.scene.add(this.fillLight);
 
     this.baseFill = new THREE.DirectionalLight(SCENE_COLOR.baseFill, 0.9);
     this.baseFill.position.set(0.5, -6, 3);
@@ -508,6 +563,7 @@ export class SceneManager {
     this.labels.maxLod = this.dataSaver ? 1 : 2;
     this.labels.loadNormals = !this.cheapCan;
     this.labels.phoneLevels = this.isLowPower;
+    if (this.isLowPower) this.labels.whenStill = () => this.whenStill();
     this.labels.onChange = (flavorIndex) => this.applyLabelMaps(flavorIndex);
 
     for (let i = 0; i < CAN_COUNT; i += 1) {
@@ -736,6 +792,7 @@ export class SceneManager {
    * undo is the one way quality comes back up within a visit.
    */
   private govSlowWindows = 0;
+  private govReadyAt = Infinity;
   private govBaseRatio = 0;
   private govCapped = false;
   private govTrial: { before: number; best: number; windows: number; ratio: number; quality: QualityLevel } | null = null;
@@ -755,7 +812,7 @@ export class SceneManager {
     const fps = (this.govFrames * 1000) / elapsed;
     this.govStart = time;
     this.govFrames = 0;
-    if (time < 4000 || this.govCapped) return; // startup (shader compiles, texture uploads) never counts
+    if (time < this.govReadyAt || this.govCapped) return; // startup (shader compiles, texture uploads) never counts
     const trial = this.govTrial;
     if (trial) {
       trial.best = Math.max(trial.best, fps);
@@ -776,13 +833,15 @@ export class SceneManager {
     this.govSlowWindows = fps >= floor ? 0 : this.govSlowWindows + 1;
     // phones step down after one slow window (two let a struggling phone stutter through the first scrolls)
     if (this.govSlowWindows < (this.isLowPower ? 1 : 2)) return;
+    // a new size means a new canvas: never in the middle of a swipe, only once the page is at rest
+    if (this.isLowPower && (this.isPointerDown || Math.abs(this.scrollVelocity) > 0.05)) return;
     this.govSlowWindows = 0;
     this.govTrial = { before: fps, best: 0, windows: 0, ratio: this.renderer.getPixelRatio(), quality: this.quality };
     this.govStep += 1;
     // from the density actually in use (the tier's cap), not the screen's: on a tablet capped at 1.5x the first
     // "step down" to 0.8 of the screen's 2x was a step up
     const base = (this.govBaseRatio ||= this.renderer.getPixelRatio());
-    const ratios = [base, Math.max(1, base * 0.8), 1, 1];
+    const ratios = this.isLowPower ? [base, Math.max(1.25, base * 0.85), 1.25, 1.25] : [base, Math.max(1, base * 0.8), 1, 1];
     this.setPixelRatio(ratios[this.govStep]);
     if (this.govStep === 2) this.applyQuality('MEDIUM');
     if (this.govStep >= 3) this.applyQuality('LOW');
@@ -1609,6 +1668,7 @@ export class SceneManager {
   private updateStage(time: number, focus: THREE.Object3D | null) {
     const p = this.stageParams;
     const d = this.data;
+    if (this.isLowPower) this.hemiLight.intensity = 0.14 + 0.5 * this.fillLight.intensity;
     p.time = time * 0.001;
     p.aspect = this.camera.aspect;
     p.horizon = THREE.MathUtils.clamp(0.5 - (0.5 * Math.tan(this.camera.rotation.x)) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), 0.05, 0.95);
@@ -1716,7 +1776,7 @@ export class SceneManager {
     this.baseFill.intensity = 0.06 + 0.2 * this.data.wave + 0.25 * this.zamzamLight;
     this.baseFill.color.setHex(SCENE_COLOR.baseFill).lerp(this.glowColor, 0.45).lerp(ZAMZAM_LIGHT, this.zamzamLight); // the flavor's light, bounced off the floor
     // Benefit chapters: a stronger front light so the active label block reads sharp and bright.
-    this.keyLight.intensity = 1.05 + 0.6 * this.data.labelDim; // a real key on the featured can in every scene
+    this.keyLight.intensity = 1.05 + (this.isLowPower ? 1.1 : 0.6) * this.data.labelDim; // a real key on the featured can in every scene
     this.fillLight.intensity = 0.18 + 0.5 * this.data.labelDim;
     // Back light picks up the flavor colour, like a coloured gel behind a product shot, in the single-can chapters.
     // In the hero ring it stays neutral: a tinted back light re-coloured the edge glow of every can at once each time

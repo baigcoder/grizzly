@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAN, LID_Y, TAB_PIVOT, getCanGeometry } from './canGeometry';
+import { CAN, LID_Y, TAB_PIVOT, getCanGeometry, isHandheldDetail } from './canGeometry';
 import { SCENE_COLOR } from './palette';
 import { followStudio, studioTurn } from './liveLight';
 
@@ -274,8 +274,9 @@ export function createCanMaterials(
         map: texture,
         ...surfaceMaps,
         metalness: 1,
-        roughness: 1,
-        anisotropy: 0.3,
+        roughness: isHandheldDetail() ? 1.18 : 1,
+        // (phones: a tenth of the drawing cost; a softer varnish keeps the same rolled-out sheen, see setLabelFocus)
+        anisotropy: isHandheldDetail() ? 0 : 0.3,
         anisotropyRotation: 0,
         // printed cans are varnished: a crisp clear coat gives the long vertical studio highlight
         clearcoat: 1,
@@ -419,7 +420,7 @@ export function setLabelFocus(material: THREE.MeshStandardMaterial, focus: numbe
     const satin = Math.min(1, (1 - gloss) / 0.45);
     physical.clearcoat = (0.3 + 0.7 * lit) * (1 - 0.55 * satin); // never 0: avoids a shader recompile
     // side cans' varnish goes soft, so the key strip reads as a gentle sheen, not a sharp white line
-    physical.clearcoatRoughness = 0.14 + 0.1 * (1 - focus) + 0.26 * satin;
+    physical.clearcoatRoughness = 0.14 + 0.1 * (1 - focus) + 0.26 * satin + (isHandheldDetail() ? 0.08 : 0);
   }
 }
 

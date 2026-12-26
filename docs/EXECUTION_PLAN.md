@@ -37,7 +37,7 @@ colour grade is in `tone.ts` (the renderer's custom tone mapping), the vignette 
 |---|---|
 | Night ridge and aurora backdrop, `night-stage.jpg` | Studio backdrop in the stage shader; a CSS gradient where there is no WebGL |
 | Fixed reflections on the can | A studio light that moves with the pointer and the scroll, on a damped spring (`liveLight.ts`) |
-| `moments/zamzamPool.ts` | `moments/zamzamWater.ts`: the scroll raises the water; it refracts the frame behind it |
+| `moments/zamzamPool.ts` | `moments/zamzamLight.ts`: a quiet studio, no water (at the client's request) |
 | Product hotspots, `setProductView`, `previewProductFlavor` | A facts list; `setProductTurn`; `switchFlavor` changes the can in place |
 | Flat can pictures | `LitCan` and `CanRow`: renders of the 3D can under the same moving light (`useLamp.ts`) |
 | One WebP per can | `CanShot`: AVIF in two widths, WebP as the fallback (`scripts/build-thumbs.mjs`) |

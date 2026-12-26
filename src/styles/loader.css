@@ -3,7 +3,7 @@
    centre filling with white from the bottom as progress completes ,
    and a widely spaced percentage
    below it. Nothing else. Exit: the overlay fades and the cans rise.
-   --loader-fill is 0..1 (set from React).
+   The fill is two transforms (see .loader__mark-window), so it never stops while the scene is built.
    ============================================================ */
 
 .loader {
@@ -52,11 +52,43 @@
   color: var(--color-white-a08);
 }
 
+/* A window slides up over the white mark while the mark inside slides down by the same amount: it stands still and is
+   uncovered from its base. Both are plain transforms on the same clock. */
+.loader__mark-window {
+  position: absolute;
+  inset: -10%;
+  overflow: hidden;
+  transform: translateY(100%);
+}
+
 .loader__mark-fill {
   position: absolute;
-  inset: 0;
-  /* the fill rises from the base; a little headroom so 0% is fully hidden and 100% fully shown */
-  clip-path: inset(calc((1 - var(--loader-fill)) * 104% - 2%) -10% -10% -10%);
+  inset: 8.3333%; /* the window is a fifth larger than the mark: back to the mark's own box */
+  transform: translateY(-120%); /* of its own height: the window's 100% */
+}
+
+.loader__mark-window,
+.loader__mark-fill {
+  will-change: transform;
+}
+
+.loader.is-filling .loader__mark-window,
+.loader.is-filling .loader__mark-fill {
+  transition: transform 6s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.loader.is-filling .loader__mark-window { transform: translateY(18%); }
+.loader.is-filling .loader__mark-fill { transform: translateY(-21.6%); }
+
+.loader.is-full .loader__mark-window,
+.loader.is-full .loader__mark-fill {
+  transform: none;
+  transition: transform 500ms var(--ease-out);
+}
+
+/* a slow phone cannot count while it builds the scene: a number that sticks reads as a page that hangs */
+@media (pointer: coarse) {
+  .loader__percent { visibility: hidden; }
 }
 
 .loader__mark-fill .brand-mark__top,

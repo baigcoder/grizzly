@@ -62,6 +62,9 @@ export class LabelTextures {
   /** Low-power cans have no normal map, so their emboss maps are never downloaded. */
   public loadNormals = true;
 
+  /** Phones: a sharper label is swapped in only while nothing moves (its upload costs a frame or two). */
+  public whenStill: () => Promise<void> = () => Promise.resolve();
+
   constructor(renderer: THREE.WebGLRenderer) {
     this.loader = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer);
     this.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -89,7 +92,8 @@ export class LabelTextures {
     const slug = FLAVORS[index].id;
     const size = (this.phoneLevels ? ['1k', '2k-lite', '2k'] : ['1k', '2k', '4k'])[target];
     const promise = this.loadTexture(versioned(`${BASE}/ktx2/${slug}-${size}.ktx2`), versioned(`${BASE}/${slug}.webp`), true)
-      .then((texture) => {
+      .then(async (texture) => {
+        if (this.maps[index].lod >= 0) await this.whenStill();
         if (this.disposed) return texture.dispose();
         const maps = this.maps[index];
         if (target <= maps.lod) return texture.dispose();

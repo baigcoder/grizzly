@@ -1148,7 +1148,8 @@
   50% { transform: scaleX(1); opacity: 1; }
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* (phones: an endless animation far down the page still costs every frame of every swipe) */
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
   .home-loop__cue-line { animation: none; }
 }
 

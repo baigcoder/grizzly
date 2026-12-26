@@ -14,7 +14,7 @@ interface PreloaderProps {
 /**
  * As in the reference: a black screen, the brand mark in the centre filling with white from the bottom as
  * progress completes, and a widely spaced percentage below it. On exit the overlay fades and the hero cans rise
- * into the ring. Fill is a CSS variable. Any key or tap skips the minimum wait.
+ * into the ring. Any key or tap skips the minimum wait.
  *
  * Lifecycle, mirrored on html[data-loader] for tests and styling:
  *   (no attribute) = boot, before this runs  →  loading  →  ready (scene is up, minimum time not yet met)
@@ -97,11 +97,12 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
 
   if (phase === 'done') return null;
 
-  const fill = percent / 100;
+  // The mark fills by CSS transforms, which the browser moves without this page's thread: it keeps rising smoothly while
+  // the 3D scene is being built. Past 90 only once everything is ready.
+  const filling = percent > 90 ? 'is-full' : percent > 0 ? 'is-filling' : '';
   return (
     <div
-      className={`loader ${phase === 'leaving' ? 'is-leaving' : ''}`}
-      style={{ '--loader-fill': fill } as React.CSSProperties}
+      className={`loader ${filling} ${phase === 'leaving' ? 'is-leaving' : ''}`}
       role="progressbar"
       aria-label={`Loading ${BRAND.name}`}
       aria-valuemin={0}
@@ -111,7 +112,9 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
       <div className="loader__stage" aria-hidden="true">
         <span className="loader__mark">
           <BrandMark className="loader__mark-base" />
-          <BrandMark className="loader__mark-fill" />
+          <span className="loader__mark-window">
+            <BrandMark className="loader__mark-fill" />
+          </span>
         </span>
         <span className="loader__percent">{percent}%</span>
       </div>

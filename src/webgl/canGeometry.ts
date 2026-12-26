@@ -11,7 +11,19 @@ import * as THREE from 'three';
 import { CAN } from './canDimensions';
 export { CAN };
 
-const RADIAL_SEGMENTS = 128;
+/**
+ * How finely the can is modelled. A phone shows a can a few hundred pixels wide: with 72 sides its outline is still
+ * within a third of a pixel of a true circle, and a can costs a fifth of the triangles (the finale row draws many).
+ */
+let detail = { radial: 128, heel: 10, neck: 18, profile: 3, tab: 18 };
+let handheld = false;
+/** Phones and tablets: call before the first can is built. */
+export function setHandheldDetail() {
+  if (cachedParts) return;
+  handheld = true;
+  detail = { radial: 72, heel: 6, neck: 9, profile: 2, tab: 8 };
+}
+export const isHandheldDetail = () => handheld;
 const SHELL_HALF = CAN.shellHeight / 2;
 
 /** The painted neck: how far it rises above the label, and the radius it closes in to under the rim. */
@@ -51,7 +63,7 @@ const bottomOcclusion = (r: number, y: number) => 1 - 0.45 * pocket(r, y, 0.535,
 /** The painted wall, heel to neck, with the label's UVs (see the note at the top). */
 function createWallGeometry(): THREE.LatheGeometry {
   const points: THREE.Vector2[] = [];
-  const heelSteps = 10;
+  const heelSteps = detail.heel;
   for (let i = 0; i <= heelSteps; i += 1) {
     // a quadratic curve from the stand ring out to the wall, arriving vertical
     const t = i / heelSteps;
@@ -65,13 +77,13 @@ function createWallGeometry(): THREE.LatheGeometry {
   }
   // (two rows close to each end of the straight wall keep its shading flat right up to the curves)
   for (const v of [0.01, 0.99, 1]) points.push(new THREE.Vector2(CAN.radius, (v - 0.5) * CAN.shellHeight));
-  const neckSteps = 18;
+  const neckSteps = detail.neck;
   for (let i = 1; i <= neckSteps; i += 1) {
     const t = i / neckSteps;
     points.push(new THREE.Vector2(CAN.radius - (CAN.radius - NECK.radius) * (0.5 - 0.5 * Math.cos(Math.PI * t)), SHELL_HALF + NECK.height * t));
   }
   // phiStart = -π puts u = 0.5 at +Z, facing the camera at rotation 0
-  const geometry = new THREE.LatheGeometry(points, RADIAL_SEGMENTS, -Math.PI, Math.PI * 2);
+  const geometry = new THREE.LatheGeometry(points, detail.radial, -Math.PI, Math.PI * 2);
   const { position, uv } = geometry.attributes;
   for (let k = 0; k < position.count; k += 1) uv.setY(k, position.getY(k) / CAN.shellHeight + 0.5);
   return geometry;
@@ -88,8 +100,8 @@ function latheFromProfile(
 ): THREE.LatheGeometry {
   const curve = new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y + offsetY)));
   // the control points are dense where the profile turns sharply, so a few samples between each keep it crisp
-  const points = curve.getPoints(profile.length * 3);
-  const geometry = new THREE.LatheGeometry(points, RADIAL_SEGMENTS);
+  const points = curve.getPoints(Math.round(profile.length * detail.profile));
+  const geometry = new THREE.LatheGeometry(points, detail.radial);
   // lathe vertices run round the can (outer) and along the profile (inner)
   const colours = new Float32Array(geometry.attributes.position.count * 3);
   for (let k = 0; k < geometry.attributes.position.count; k += 1) {
@@ -118,7 +130,7 @@ function createTabGeometry(): THREE.ExtrudeGeometry {
   const hole = new THREE.Path();
   hole.absellipse(0, front - 0.17, 0.095, 0.11, 0, Math.PI * 2, false, 0);
   shape.holes.push(hole);
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 18 });
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: detail.tab });
   // Extrude builds in XY: lay it flat on the lid (XZ plane), thickness along +Y.
   geometry.rotateX(-Math.PI / 2);
   return geometry;

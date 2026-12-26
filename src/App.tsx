@@ -287,12 +287,13 @@ export const App: React.FC = () => {
     ['/basis/basis_transcoder.js', '/basis/basis_transcoder.wasm', versioned(`/textures/grizzly/ktx2/${firstFlavor}-1k.ktx2`)].forEach(preloadForScene);
     performance.mark('grizzly:scene-import-start');
     import('./webgl/sceneManager')
-      .then(async ({ SceneManager }) => {
+      .then(async ({ SceneManager, prepareSceneParts }) => {
         if (cancelled) return;
         performance.mark('grizzly:scene-import-end');
         // Let the loader and the page's first paint land before the (long) scene construction starts: the
         // text must never wait for WebGL.
         await afterNextPaint();
+        await prepareSceneParts();
         if (cancelled) return;
         const sm = new SceneManager(canvas);
         performance.mark('grizzly:scene-created');

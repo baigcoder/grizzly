@@ -39,7 +39,10 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
 
   useEffect(() => {
     if (!enabled) return;
-    const progressVar = scrollVar('--scroll-progress', '.scroll-progress, .hero__hud, .hero-arrow, .lineup__cta');
+    const progressVar = scrollVar('--scroll-progress', '.scroll-progress');
+    // these two only change near their own chapter, so they are left alone everywhere else (each write restyles them)
+    const heroVar = scrollVar('--scroll-progress', '.hero__hud, .hero-arrow');
+    const ctaVar = scrollVar('--scroll-progress', '.lineup__cta');
     const diveVar = scrollVar('--dive', '.hero__title');
     let ticking = false;
     let lastSection = -1;
@@ -56,6 +59,8 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
       });
       // the page has changed shape: elements may have mounted since (the hero after the loader, the finale CTA)
       progressVar.refresh();
+      heroVar.refresh();
+      ctaVar.refresh();
       diveVar.refresh();
     };
 
@@ -78,6 +83,8 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
       }
       const progress = position / last;
       progressVar.set(progress.toFixed(4));
+      heroVar.set(Math.min(progress, 0.04).toFixed(4));
+      ctaVar.set(Math.min(Math.max(progress, 0.6), 0.9).toFixed(4));
       // 0 → 1 across the hero → flavor dive (CSS: the hero title glides toward the flavor chapter's title)
       diveVar.set(Math.min(1, position).toFixed(3));
       sceneRef.current?.seekProgress(progress);
@@ -115,6 +122,8 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
     return () => {
       resizeObserver.disconnect();
       progressVar.clear();
+      heroVar.clear();
+      ctaVar.clear();
       diveVar.clear();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);

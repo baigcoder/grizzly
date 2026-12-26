@@ -20,6 +20,9 @@ const FULLSCREEN_VERTEX = /* glsl */ `
     gl_Position = vec4(position.xy, 0.0, 1.0);
   }`;
 
+/** The backdrop: the same quad on the far plane, so anything already drawn hides it. */
+const BACKDROP_VERTEX = FULLSCREEN_VERTEX.replace('0.0, 1.0)', '1.0, 1.0)');
+
 const NOISE = /* glsl */ `
   float hash21(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -173,9 +176,10 @@ export class Stage {
 
   constructor() {
     this.material = new THREE.ShaderMaterial({
-      vertexShader: FULLSCREEN_VERTEX,
+      vertexShader: BACKDROP_VERTEX,
       fragmentShader: STAGE_FRAGMENT,
-      depthTest: false,
+      // drawn after the cans, at the far plane: the graphics chip skips every pixel a can already covers
+      depthTest: true,
       depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
@@ -195,7 +199,7 @@ export class Stage {
     });
     this.background = new THREE.Mesh(this.geometry, this.material);
     this.background.frustumCulled = false;
-    this.background.renderOrder = -1000;
+    this.background.renderOrder = 900;
 
     this.vapour = new THREE.ShaderMaterial({
       vertexShader: FULLSCREEN_VERTEX,
