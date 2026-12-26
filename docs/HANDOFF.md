@@ -18,6 +18,13 @@ work stands, what is still wrong, and how to check your own changes.
 - Last checks on December 26: lint and types clean, 40 of 40 unit tests, all 122 browser tests passing. One browser test
   was corrected after the full run, and only the affected tests were run again after the last small fix.
 
+**Later on December 26:** stronger metal on every can (narrower, brighter studio lights with dark between them, glossier
+ink: `studioEnv.ts`, `CAN_FINISH`), benefit chapters keep the can readable round the lit block, the product can stands
+clear of the storage notice, and the can pictures were rendered again to match.
+
+To render the pictures: dev server on port 5173, `node scripts/thumb-receiver.mjs 8`, open `/scripts/thumb-studio.html`,
+then `node scripts/build-thumbs.mjs`.
+
 ## 2. What the client wants (their requests, in short)
 
 1. As good as https://www.ciaoenergy.com: sharp, smooth, professional. Match how it moves and is lit. **Do not copy its

@@ -25,6 +25,7 @@ import { MOTION_RATE, damp } from './motionVocabulary';
 import { CanPhysics } from './canPhysics';
 import { SCENE_COLOR } from './palette';
 import { readDeviceSignals, wantsRichCan } from './devicePower';
+import { NOTICE_LAYOUT_EVENT } from '../components/noticeLayout';
 
 export { CAROUSEL_CONFIG };
 export type { SceneMode, SceneStateConfig };
@@ -227,6 +228,15 @@ export class SceneManager {
   /** Narrow product pose fitted to the measured DOM stage (null until measured, and on wide screens). */
   private narrowPose: typeof PRODUCT_POSE_NARROW | null = null;
   private readonly widePose = { ...PRODUCT_POSE };
+  /** Share of the frame height the storage notice takes from the product can's foot, and its eased value. */
+  private noticeCover = 0;
+  private noticeFit = 0;
+  private readonly onNoticeLayout = () => {
+    const height = parseFloat(document.documentElement.style.getPropertyValue('--notice-h')) || 0;
+    // the can's foot already stands about 5% of the frame clear of the bottom edge
+    this.noticeCover = height > 0 ? Math.max(0, (height + 14) / window.innerHeight - 0.05) : 0;
+    this.lastActivityAt = performance.now();
+  };
   /** 0..1 as the product page reaches its end: the pinned can lifts away clear of the footer. */
   private productExit = 0;
   /** Frames drawn since the narrow product stage scrolled out of view (a few, to settle, then the canvas holds). */
@@ -1106,6 +1116,8 @@ export class SceneManager {
 
   private bindEvents() {
     window.addEventListener('resize', this.onResize);
+    window.addEventListener(NOTICE_LAYOUT_EVENT, this.onNoticeLayout);
+    this.onNoticeLayout();
     window.addEventListener('mousemove', this.onMouseMove, { passive: true });
     window.addEventListener('wheel', this.onWheel, { passive: false });
     document.addEventListener('visibilitychange', this.onVisibilityChange);
@@ -1830,9 +1842,9 @@ export class SceneManager {
         featY += Math.sin(time * 0.0009) * 0.09 * float;
         featRotY += Math.sin(time * 0.00045) * 0.16 * float;
         featRotZ += Math.sin(time * 0.0007 + 1.3) * 0.025 * float;
-        // in the benefit chapters the can mirrors even less of the studio: it falls near-black round the lit block,
-        // as in the reference
-        can.userData.gloss = Math.round(SATIN_GLOSS * (1 - 0.6 * this.data.labelDim) * 50) / 50;
+        // in the benefit chapters the label dims round the lit block (canModel) but the can keeps its reflections, so
+        // the dark part still reads as metal
+        can.userData.gloss = Math.round(SATIN_GLOSS * (1 - 0.15 * this.data.labelDim) * 50) / 50;
         setCanFocus(can, 1);
         this.applyLabelState(can, true);
         can.position.set(featX, featY + fo.posY, featZ + fo.posZ);
@@ -2088,6 +2100,10 @@ export class SceneManager {
     this.camera.rotation.set(this.data.camRotX, 0, 0);
 
     this.widePose.x = wideX; // reused object: no allocation per frame
+    // while the storage notice is up the can stands above it, a little smaller, and settles back when it closes
+    this.noticeFit += (this.noticeCover - this.noticeFit) * (this.reducedMotion ? 1 : damp(MOTION_RATE.settle, delta));
+    this.widePose.scale = PRODUCT_POSE.scale * (1 - this.noticeFit * 1.3);
+    this.widePose.y = PRODUCT_POSE.y + this.noticeFit * Math.tan(THREE.MathUtils.degToRad(PRODUCT_CAMERA.fov / 2)) * PRODUCT_CAMERA.z;
     const pose = isNarrow ? this.narrowPose ?? PRODUCT_POSE_NARROW : this.widePose;
     const sway = this.reducedMotion ? 0 : Math.sin(time * 0.0006) * 0.03;
     const scrollLift = isNarrow ? this.productScroll * 7 : smooth(this.productExit) * 11;
@@ -2195,6 +2211,7 @@ export class SceneManager {
     window.clearTimeout(this.contextTimer);
     this.removeEngagedListeners();
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener(NOTICE_LAYOUT_EVENT, this.onNoticeLayout);
     window.removeEventListener('mousemove', this.onMouseMove);
     window.removeEventListener('wheel', this.onWheel);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);

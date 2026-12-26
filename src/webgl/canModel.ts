@@ -166,8 +166,7 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
         float gzPool(vec2 p, vec4 r) {
           vec2 h = max((r.zw - r.xy) * 0.5, vec2(0.001));
           vec2 q = abs(p - (r.xy + r.zw) * 0.5) / (h + vec2(0.045, 0.05));
-          float d = pow(q.x * q.x * q.x + q.y * q.y * q.y, 0.3333);
-          return 1.0 - smoothstep(0.55, 1.25, d);
+          return 1.0 - smoothstep(0.35, 1.45, length(q)); // a round lamp: a squarer falloff read as a glowing patch
         }
         float gzRect(vec2 p, vec4 r, float soft) {
           vec2 lo = smoothstep(r.xy - soft, r.xy + soft, p);
@@ -205,9 +204,10 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
           diffuseColor.rgb = mix(deepInk, bare, gzMetal);
           // Benefit spotlight, as in the reference: the can goes dark and a soft pool of light rests on the active
           // block (feathered well past its edges), lifting it a little rather than blowing it out. A hard 1.7× box
-          // read as a pasted rectangle on the flat colour labels.
+          // read as a pasted rectangle on the flat colour labels. The rest keeps a quarter of its colour: at 7% the
+          // metal went flat black and stopped looking like a can.
           float gzSpot = gzPool(vMapUv, uGlowRect) * step(0.001, uGlowStrength);
-          diffuseColor.rgb *= mix(1.0, 0.07, uLabelDim * (1.0 - gzSpot)) * (1.0 + 0.18 * uLabelDim * gzSpot);
+          diffuseColor.rgb *= mix(1.0, 0.24, uLabelDim * (1.0 - gzSpot)) * (1.0 + 0.18 * uLabelDim * gzSpot);
         #endif
         // out-of-focus cans fall to near-black silhouettes; their chrome ends and edges stay lit
         diffuseColor.rgb *= mix(0.07, 1.0, uFocus * uFocus);
@@ -472,14 +472,14 @@ export function setCanAccent(can: THREE.Object3D, hex: string) {
  * gamma < 1 brightens darks; saturation > 1 deepens colour; rough < 1 is glossier.
  */
 export const CAN_FINISH: Record<string, { gamma: number; saturation: number; metal: number; rough: number }> = {
-  'blue-raspberry': { gamma: 0.95, saturation: 1.22, metal: 0.78, rough: 0.75 },
-  'mango-fuego': { gamma: 0.95, saturation: 1.08, metal: 0.83, rough: 0.70 },
-  watermelon: { gamma: 0.95, saturation: 1.08, metal: 0.78, rough: 0.75 },
-  'strawberry-kiwi': { gamma: 0.88, saturation: 1.12, metal: 0.78, rough: 0.75 },
-  peach: { gamma: 0.85, saturation: 1.28, metal: 0.78, rough: 0.75 },
-  'blackout-berry': { gamma: 0.9, saturation: 1.4, metal: 0.78, rough: 0.75 },
-  'falsa-frost': { gamma: 0.62, saturation: 1.45, metal: 0.73, rough: 0.70 },
-  'cold-coffee': { gamma: 0.9, saturation: 1.12, metal: 0.83, rough: 0.75 },
+  'blue-raspberry': { gamma: 0.95, saturation: 1.22, metal: 0.78, rough: 0.55 },
+  'mango-fuego': { gamma: 0.95, saturation: 1.08, metal: 0.83, rough: 0.55 },
+  watermelon: { gamma: 0.95, saturation: 1.08, metal: 0.78, rough: 0.55 },
+  'strawberry-kiwi': { gamma: 0.88, saturation: 1.12, metal: 0.78, rough: 0.55 },
+  peach: { gamma: 0.85, saturation: 1.28, metal: 0.78, rough: 0.55 },
+  'blackout-berry': { gamma: 0.9, saturation: 1.4, metal: 0.78, rough: 0.55 },
+  'falsa-frost': { gamma: 0.62, saturation: 1.45, metal: 0.73, rough: 0.55 },
+  'cold-coffee': { gamma: 0.9, saturation: 1.12, metal: 0.83, rough: 0.55 },
 };
 
 /** Applies a flavor's finish to a label material (a can's shell, or a pack's instanced shell). */
