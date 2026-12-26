@@ -50,7 +50,7 @@ test('keyboard: menu, slider, bag and product can work without a mouse', async (
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Mango Fuego');
   await page.keyboard.press('End');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Blackout Berry');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Cold Coffee');
 
   const menu = page.getByRole('button', { name: 'Menu' });
   await menu.focus();

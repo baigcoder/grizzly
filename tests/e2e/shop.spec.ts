@@ -15,7 +15,8 @@ test.beforeEach(async ({ page }) => {
 test('hero link opens the product page for the selected flavor', async ({ page }) => {
   await page.goto('/');
   await waitForLoader(page);
-  await page.locator('#profile').getByRole('link', { name: 'View details and order Blue Raspberry' }).click();
+  await page.locator('#profile').evaluate((section) => section.scrollIntoView({ behavior: 'instant' })); // its copy shows once the section is reached
+  await page.locator('#profile').getByRole('link', { name: 'View product: Blue Raspberry, details and order' }).click();
   await expect(page).toHaveURL(/\/products\/blue-raspberry$/);
   await expect(page.getByRole('heading', { level: 1, name: 'BLUE RASPBERRY' })).toBeVisible();
   await expect(page.getByText('Placeholder price')).toBeVisible();
@@ -118,10 +119,10 @@ test('save for later moves a line out of the bag and back', async ({ page }) => 
   await page.getByRole('button', { name: 'Add to bag' }).click();
   await page.getByRole('button', { name: /^Bag, 1 item/ }).click();
   const bag = page.getByRole('dialog', { name: /Your bag/ });
-  await bag.getByRole('button', { name: /Save Mango Fuego, 6 cans for later/ }).click();
+  await bag.getByRole('button', { name: /Save Mango Fuego, 1 can for later/ }).click();
   await expect(bag.getByText('Your bag is empty.')).toBeVisible();
   await expect(bag.getByRole('heading', { name: 'Saved for later (1)' })).toBeVisible();
-  await bag.getByRole('button', { name: /Move Mango Fuego, 6 cans to bag/ }).click();
+  await bag.getByRole('button', { name: /Move Mango Fuego, 1 can to bag/ }).click();
   await expect(bag.getByRole('heading', { name: /Saved for later/ })).toBeHidden();
   // The header sits behind the open dialog (inert), so check the bag itself.
   await expect(bag.getByRole('link', { name: 'Mango Fuego' })).toBeVisible();

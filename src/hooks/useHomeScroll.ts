@@ -41,6 +41,7 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
     if (!enabled) return;
     const progressVar = scrollVar('--scroll-progress', '.scroll-progress, .hero__hud, .hero-arrow, .lineup__cta');
     const diveVar = scrollVar('--dive', '.hero__title');
+    const fillVar = scrollVar('--fill', '.zamzam-script');
     let ticking = false;
     let lastSection = -1;
     // Touch screens hand the copy over early, as the reference does: the next chapter's copy comes in as soon as its
@@ -57,6 +58,7 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
       // the page has changed shape: elements may have mounted since (the hero after the loader, the finale CTA)
       progressVar.refresh();
       diveVar.refresh();
+      fillVar.refresh();
     };
 
     const update = () => {
@@ -80,6 +82,8 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
       progressVar.set(progress.toFixed(4));
       // 0 → 1 across the hero → flavor dive (CSS: the hero title glides toward the flavor chapter's title)
       diveVar.set(Math.min(1, position).toFixed(3));
+      // the name of the water fills with gold as the water climbs into its chapter (section 5)
+      fillVar.set(Math.min(1, Math.max(0, (position - 4.45) / 0.5)).toFixed(3));
       sceneRef.current?.seekProgress(progress);
 
       const sectionIndex = Math.min(last, Math.floor(position + handover));
@@ -116,6 +120,7 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
       resizeObserver.disconnect();
       progressVar.clear();
       diveVar.clear();
+      fillVar.clear();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
     };

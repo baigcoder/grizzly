@@ -4,7 +4,7 @@
  * product facts, FAQ and internal links, with a still can image and no dependence on WebGL.
  * React replaces it as soon as the app mounts. Only confirmed facts appear here.
  */
-import { ABOUT_PAGE, BADGES, BRAND, GRIZZLY_BENEFITS, NUTRITION, isTodo } from '../data/brand';
+import { ABOUT_PAGE, BADGES, BRAND, GRIZZLY_BENEFITS, NUTRITION, STORES, isTodo } from '../data/brand';
 import { FAQ_ITEMS } from '../data/faq';
 import { PRIVACY } from '../data/privacy';
 import { PRODUCTS, getProductBySlug, getProductThumbUrl } from '../data/products';
@@ -17,7 +17,7 @@ const NAV: Array<[string, string]> = [
   ['/mix', 'Mix your pack'],
   ['/limited', 'Limited editions'],
   ['/halal-zamzam', 'Halal and Zamzam'],
-  ['/stores', 'Find a store'],
+  ...(STORES.length > 0 ? [['/stores', 'Find a store'] as [string, string]] : []),
   ['/about', 'About us'],
 ];
 
@@ -45,8 +45,8 @@ html,body{background:black}
 .pre table{border-collapse:collapse;width:100%;max-width:32rem}.pre td{border-bottom:1px solid rgba(255,255,255,.18);padding:.35rem 0}
 `;
 
-/** Without scripts the static page is the page: shown, over the night stage. */
-export const NOSCRIPT_CSS = `.pre{background:black url(/brand/night-stage.jpg) center/cover fixed}.pre__in{visibility:visible}`;
+/** Without scripts the static page is the page: shown, over the studio's dark. */
+export const NOSCRIPT_CSS = `.pre{background:linear-gradient(#05070b,#0b1220 58%,#1d2c44 82%,#0a0f18) fixed}.pre__in{visibility:visible}`;
 
 function header(): string {
   return `<header class="pre__bar"><a class="pre__brand" href="/">${escapeHtml(BRAND.name)}</a><nav aria-label="Primary">${NAV.map(([href, label]) => `<a href="${href}">${escapeHtml(label)}</a>`).join('')}</nav></header>`;
@@ -73,7 +73,7 @@ function body(route: SeoRoute): string {
       return `${header()}<main id="main">
 <div class="pre__eyebrow">${escapeHtml(BRAND.tagline)}</div>
 <h1>Grizzly Energy, natural energy drinks in eight flavors</h1>
-<img class="pre__can" src="${getProductThumbUrl(PRODUCTS[0])}" alt="Grizzly Energy Blue Raspberry can" width="187" height="491" fetchpriority="high">
+<img class="pre__can" src="${getProductThumbUrl(PRODUCTS[0])}" alt="Grizzly Energy Blue Raspberry can" width="187" height="491" fetchpriority="low">
 <p>${escapeHtml(BRAND.summary)}</p>
 <p>${escapeHtml(BADGES.join(' · '))} · ${escapeHtml(BRAND.origin)}</p>
 <h2>The range</h2>${range()}
@@ -89,7 +89,7 @@ function body(route: SeoRoute): string {
       return `${header()}<main id="main">
 <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/shop">Shop</a> / ${escapeHtml(product.name)}</nav>
 <h1>${escapeHtml(product.name)}</h1>
-<img class="pre__can" src="${getProductThumbUrl(product)}" alt="${escapeHtml(product.name)} can" width="187" height="491" fetchpriority="high">
+<img class="pre__can" src="${getProductThumbUrl(product)}" alt="${escapeHtml(product.name)} can" width="187" height="491" fetchpriority="low">
 <p>${escapeHtml(product.description)}</p>
 <h2>${escapeHtml(product.name)} facts</h2>
 <dl>${productFacts(product).map((f) => `<dt>${escapeHtml(f.label)}</dt><dd>${escapeHtml(f.value)}</dd>`).join('')}</dl>

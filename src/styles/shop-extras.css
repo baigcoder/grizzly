@@ -1,6 +1,6 @@
 /* ============================================================
    SHOP EXTRAS — bag undo/progress/promo, can tops, fly-to-bag,
-   product hotspots, checkout, finder, pack builder, halal story,
+   trust badges, checkout, finder, pack builder, halal story,
    404, language switch and right-to-left layout.
    ============================================================ */
 
@@ -170,92 +170,11 @@
 }
 
 /* ---------- Product page extras ---------- */
-.pdp-hotspots {
-  position: absolute;
-  top: var(--space-2xl);
-  left: var(--layout-text-inset);
-  display: grid;
-  gap: var(--space-2xs);
-}
-
-.hotspot {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-width: var(--control-size);
-  min-height: var(--control-size);
-  padding: 0 var(--space-sm) 0 var(--space-3xs);
-  border: var(--border-hairline) solid var(--color-line);
-  border-radius: var(--radius-round);
-  background: color-mix(in oklab, var(--color-surface-panel) 92%, transparent);
-  font-size: var(--font-size-md);
-  color: var(--color-text-primary);
-  transition: border-color var(--motion-instant) var(--ease-out), color var(--motion-instant) var(--ease-out);
-  animation: menu-link-in var(--motion-fast) var(--ease-out) both;
-  animation-delay: calc(var(--i) * var(--stagger-item) + var(--motion-slow));
-}
-
-.hotspot__dot {
-  display: grid;
-  place-items: center;
-  width: var(--size-hotspot);
-  height: var(--size-hotspot);
-  border-radius: var(--radius-round);
-  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
-  color: var(--color-text-primary);
-}
-
-.hotspot:hover {
-  color: var(--color-text-primary);
-  border-color: var(--color-line-strong);
-}
-
-.hotspot:active {
-  transform: scale(var(--scale-pressed));
-}
-
-.hotspot.is-active {
-  color: var(--color-text-primary);
-  border-color: var(--color-accent);
-}
-
-.hotspot.is-active .hotspot__dot {
-  background: var(--color-accent);
-  box-shadow: var(--shadow-accent-glow);
-}
-
-.hotspot-panel {
-  position: absolute;
-  left: var(--layout-text-inset);
-  bottom: calc(var(--space-md) + var(--notice-h, 0px) + var(--control-size) * 2 + var(--space-lg));
-  max-width: var(--layout-hotspot-panel);
-  padding: var(--space-sm) var(--space-md);
-  border: var(--border-hairline) solid var(--color-accent);
-  border-radius: var(--radius-md);
-  background: color-mix(in oklab, var(--color-surface-panel) 85%, transparent);
-  backdrop-filter: blur(var(--blur-glass));
-  animation: answer-in var(--motion-fast) var(--ease-out);
-}
-
-.hotspot-panel:empty {
-  display: none;
-}
-
-.hotspot-panel__title {
-  font-weight: var(--font-weight-medium);
-  margin-bottom: var(--space-3xs);
-}
-
-.hotspot-panel__text {
-  font-size: var(--font-size-md);
-  color: var(--color-text-muted);
-}
-
 .trust-badges {
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-xs);
+  gap: var(--space-2xs) var(--space-lg);
   margin-bottom: var(--space-lg);
 }
 
@@ -263,21 +182,14 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
-  padding: var(--space-3xs) var(--space-sm) var(--space-3xs) var(--space-3xs);
-  border: var(--border-hairline) solid var(--color-line);
-  border-radius: var(--radius-round);
   font-size: var(--font-size-md);
 }
 
 .trust-badge__icon {
   display: inline-grid;
   place-items: center;
-  min-width: var(--size-hotspot);
-  height: var(--size-hotspot);
-  padding: 0 var(--space-2xs);
-  border-radius: var(--radius-round);
-  background: var(--color-surface-raised);
-  font-size: var(--font-size-sm);
+  min-width: var(--space-lg);
+  font-size: var(--font-size-md);
   color: var(--color-accent);
 }
 
@@ -354,38 +266,6 @@
 }
 
 /* ---------- Checkout ---------- */
-.checkout {
-  max-width: var(--layout-checkout-max);
-  margin: 0 auto;
-  padding: var(--layout-page-top) var(--space-2xl) var(--space-5xl);
-}
-
-.checkout__title {
-  font-size: var(--font-size-3xl);
-  margin-bottom: var(--space-xl);
-}
-
-.checkout__lead {
-  max-width: var(--layout-copy-max);
-  margin-bottom: var(--space-lg);
-  font-size: var(--font-size-xl);
-}
-
-.checkout__notice {
-  max-width: var(--layout-copy-max);
-  margin-bottom: var(--space-xl);
-  padding: var(--space-sm) var(--space-md);
-  border-inline-start: var(--focus-ring-width) solid var(--color-accent);
-  background: var(--color-surface-raised);
-  color: var(--color-text-muted);
-}
-
-.checkout__layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: var(--space-3xl);
-  align-items: start;
-}
 
 .checkout__form {
   display: grid;
@@ -411,19 +291,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-md);
-}
-
-.checkout__summary {
-  position: sticky;
-  top: var(--layout-header-height);
-  padding: var(--space-lg);
-  border: var(--border-hairline) solid var(--color-line-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-}
-
-.checkout__summary .bag__title {
-  font-size: var(--font-size-2xl);
 }
 
 .checkout__errors {
@@ -466,6 +333,7 @@
 
 select.field__input--plain {
   appearance: none;
+  color: var(--color-text-primary);
   background-image:
     linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
     linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
@@ -589,405 +457,12 @@ select.field__input--plain option {
 }
 
 /* ---------- Pack builder ---------- */
-.builder {
-  max-width: var(--layout-checkout-max);
-  margin: 0 auto;
-  padding: var(--layout-page-top) var(--space-2xl) var(--space-5xl);
-}
-
-.builder__title {
-  font-size: var(--font-size-3xl);
-  margin-bottom: var(--space-sm);
-}
-
-.builder__lead {
-  margin-bottom: var(--space-xl);
-  color: var(--color-text-muted);
-}
-
-.builder__sizes {
-  border: 0;
-  margin-bottom: var(--space-xl);
-}
-
-.builder__size-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-}
-
-.builder__size-options .pack-option {
-  min-width: var(--size-palette-min);
-}
-
-.builder__layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-  gap: var(--space-3xl);
-}
-
-.builder__palette {
-  list-style: none;
-  display: grid;
-  gap: var(--space-2xs);
-}
-
-.palette-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  width: 100%;
-  min-height: var(--control-size);
-  padding: var(--space-2xs) var(--space-sm);
-  border: var(--border-hairline) solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
-  text-align: start;
-  cursor: grab;
-  transition: border-color var(--motion-instant) var(--ease-out), transform var(--motion-instant) var(--ease-out);
-}
-
-.palette-item:hover:not(:disabled) {
-  border-color: var(--color-accent);
-}
-
-.palette-item:active:not(:disabled) {
-  transform: scale(var(--scale-pressed));
-  cursor: grabbing;
-}
-
-.palette-item:disabled {
-  opacity: var(--opacity-dimmed);
-  cursor: not-allowed;
-}
-
-.palette-item__name {
-  flex: 1;
-}
-
-.palette-item__count {
-  min-width: var(--space-xl);
-  padding: 0 var(--space-2xs);
-  border-radius: var(--radius-round);
-  background: var(--color-accent);
-  color: var(--color-text-inverse);
-  text-align: center;
-  font-size: var(--font-size-md);
-}
-
-.builder__slots {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, var(--size-can-top));
-  gap: var(--space-sm);
-  justify-content: start;
-}
-
-.builder__slots--12 { grid-template-columns: repeat(4, var(--size-can-top)); }
-.builder__slots--24 { grid-template-columns: repeat(6, var(--size-can-top)); }
-
-.slot {
-  width: var(--size-can-top);
-  height: var(--size-can-top);
-}
-
-.slot__empty {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: var(--border-hairline) dashed var(--color-line-strong);
-  border-radius: var(--radius-round);
-}
-
-.slot__button {
-  display: block;
-  border-radius: var(--radius-round);
-  transition: transform var(--motion-instant) var(--ease-out);
-  animation: slot-drop var(--motion-fast) var(--ease-out);
-}
-
-.slot__button:hover {
-  transform: scale(var(--scale-shrink));
-}
-
-@keyframes slot-drop {
-  from { transform: scale(var(--scale-hover)); opacity: 0; }
-}
-
-/* The pack as a carton seen in perspective: a tray with one recessed well per can. */
-.carton {
-  --size-can-top: var(--size-can-top-carton);
-  position: relative;
-  display: inline-grid;
-  justify-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-md) var(--space-md) var(--space-lg);
-  perspective: 50rem;
-}
-
-.carton .builder__slots {
-  padding: var(--space-md);
-  border: var(--border-hairline) solid var(--color-line-strong);
-  border-radius: var(--radius-md);
-  background:
-    linear-gradient(180deg, var(--color-surface-raised), var(--color-surface-base)),
-    var(--color-surface-panel);
-  box-shadow:
-    inset 0 0 0 var(--border-hairline) var(--color-line-subtle),
-    0 var(--space-lg) var(--space-xl) calc(var(--space-sm) * -1) var(--color-surface-overlay);
-  transform: rotateX(var(--carton-tilt));
-  transform-style: preserve-3d;
-  transition: box-shadow var(--motion-slow) var(--ease-out), border-color var(--motion-slow) var(--ease-out);
-}
-
-/* each slot is a well: dark at its centre, a lit rim on the far edge */
-.carton .slot__empty {
-  border: none;
-  background: radial-gradient(closest-side, var(--color-floor-low) 55%, var(--color-floor-mid) 85%, var(--color-line) 100%);
-  box-shadow: inset 0 var(--carton-depth) var(--carton-depth) var(--color-surface-overlay);
-}
-
-/* a filled can stands up out of its well, with a soft shadow under it */
-.carton .slot__button {
-  transform: translateZ(var(--carton-depth));
-  filter: drop-shadow(0 var(--carton-depth) var(--space-2xs) var(--color-surface-overlay));
-}
-
-.carton .slot__button:hover {
-  transform: translateZ(var(--carton-depth)) scale(var(--scale-shrink));
-}
-
-/* the can that just arrived drops in from above and settles with a small bounce */
-.carton .slot__button.is-landing {
-  animation: carton-drop var(--motion-standard) var(--ease-out);
-}
-
-@keyframes carton-drop {
-  0% { transform: translateZ(calc(var(--carton-depth) * 9)) scale(1.25); opacity: 0; }
-  55% { transform: translateZ(0) scale(0.94); opacity: 1; }
-  75% { transform: translateZ(calc(var(--carton-depth) * 1.8)) scale(1.02); }
-  100% { transform: translateZ(var(--carton-depth)); }
-}
-
-/* full: the carton lights up in the flavor accent and its band reads "ready" */
-.carton.is-full .builder__slots {
-  border-color: var(--color-accent);
-  box-shadow: var(--shadow-accent-glow), inset 0 0 0 var(--border-hairline) var(--color-accent);
-}
-
-.carton__band {
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--letter-spacing-label);
-  text-transform: uppercase;
-  color: var(--color-text-faint);
-  transition: color var(--motion-slow) var(--ease-out);
-}
-
-.carton:not(.is-full) .carton__band {
-  visibility: hidden;
-}
-
-.carton.is-full .carton__band {
-  color: var(--color-accent);
-}
-
-.builder__footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-lg);
-  margin-top: var(--space-2xl);
-  padding-top: var(--space-lg);
-  border-top: var(--border-hairline) solid var(--color-line-subtle);
-}
-
-.builder__price {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-sm);
-}
 
 /* ---------- Halal & Zamzam story ---------- */
-.story {
-  max-width: var(--layout-story-max);
-  margin: 0 auto;
-  padding: var(--layout-page-top) var(--space-2xl) var(--space-5xl);
-}
-
-.story__title {
-  font-size: var(--font-size-4xl);
-  line-height: var(--line-height-giant);
-  margin-bottom: var(--space-lg);
-  /* The heading is mirrored in the water below it (Chromium and Safari; elsewhere it is simply not drawn). */
-  -webkit-box-reflect: below calc(var(--space-2xs) * -1) linear-gradient(to bottom, transparent 62%, color-mix(in oklab, var(--color-white) 16%, transparent));
-}
-
-/* Water and clear light behind the story: still rings spreading from the seal, and a soft pool of the flavor colour
-   beneath. Pure CSS (works without WebGL); the rings only breathe slowly when motion is allowed. Decorative. */
-.story {
-  position: relative;
-  isolation: isolate;
-}
-
-.story::before,
-.story::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  pointer-events: none;
-  translate: -50% 0;
-}
-
-.story::before {
-  top: calc(var(--space-2xl) * 1.2);
-  width: min(88vw, 64rem);
-  aspect-ratio: 1;
-  background: repeating-radial-gradient(
-    circle at 50% 50%,
-    transparent 0,
-    transparent calc(var(--space-xl) - var(--border-hairline)),
-    color-mix(in oklab, var(--color-accent) 26%, transparent) calc(var(--space-xl) - var(--border-hairline)),
-    color-mix(in oklab, var(--color-accent) 26%, transparent) var(--space-xl)
-  );
-  mask-image: radial-gradient(circle at 50% 50%, var(--color-black) 0%, transparent 66%);
-  animation: water-breathe var(--motion-cloud) var(--ease-in-out) infinite alternate;
-}
-
-.story::after {
-  top: 40%;
-  left: 0;
-  width: 100%;
-  translate: none;
-  height: 55%;
-  background: radial-gradient(ellipse at 50% 30%, color-mix(in oklab, var(--color-accent) 22%, transparent) 0%, transparent 62%);
-}
-
-@keyframes water-breathe {
-  from { scale: 0.96; opacity: 0.8; }
-  to { scale: 1.04; opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .story::before {
-    animation: none;
-  }
-}
-
-.story__lead {
-  max-width: var(--layout-copy-max);
-  margin-bottom: var(--space-3xl);
-  font-size: var(--font-size-2xl);
-}
-
-.story__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(var(--size-story-col), 100%), 1fr));
-  gap: var(--space-lg);
-}
-
-.story-block {
-  padding: var(--space-lg);
-  border: var(--border-hairline) solid var(--color-line-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-}
-
-.story-block__title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  font-size: var(--font-size-2xl);
-  margin-bottom: var(--space-sm);
-}
-
-.story-block__placeholder {
-  color: var(--color-text-muted);
-  font-style: italic;
-}
-
-.certificate-slot {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 3 / 4;
-  margin-bottom: var(--space-sm);
-  border: var(--border-hairline) dashed var(--color-line-strong);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-md);
-}
-
-.story__origin {
-  margin-top: var(--space-3xl);
-  color: var(--color-text-muted);
-}
 
 /* ---------- 404 ---------- */
-.not-found {
-  position: relative;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: var(--space-md);
-  min-height: 100svh;
-  padding: var(--layout-page-top) var(--space-2xl);
-  text-align: center;
-  overflow: hidden;
-}
-
-/* the can's flat bear mark, in the accent, tinted through its own shape */
-.not-found__bear {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--size-bear-watermark);
-  max-width: 90vw;
-  aspect-ratio: 1200 / 1068;
-  background: linear-gradient(160deg, var(--color-accent), color-mix(in oklab, var(--color-accent) 55%, white));
-  opacity: 0.22;
-  transform: translate(-50%, -52%);
-  -webkit-mask: url('/brand/bear-mark.webp') center / contain no-repeat;
-  mask: url('/brand/bear-mark.webp') center / contain no-repeat;
-}
-
-.not-found__code {
-  position: relative;
-  font-size: var(--font-size-4xl);
-  color: var(--color-accent);
-}
-
-.not-found__title {
-  position: relative;
-  font-size: var(--font-size-3xl);
-}
-
-.not-found__text {
-  position: relative;
-  color: var(--color-text-muted);
-}
 
 /* ---------- Menu language switch ---------- */
-.site-menu__lang {
-  display: block;
-  width: 100%;
-  min-height: var(--control-size);
-  margin-top: var(--space-xs);
-  padding: var(--space-xs) var(--space-md) 0;
-  border-top: var(--border-hairline) solid var(--color-line-subtle);
-  font-size: var(--font-size-lg);
-  color: var(--color-text-muted);
-  text-align: start;
-  transition: color var(--motion-instant) var(--ease-out);
-}
-
-.site-menu__lang:hover {
-  color: var(--color-text-primary);
-}
-
-.site-menu__lang:active {
-  opacity: var(--opacity-pressed);
-}
 
 /* ---------- Right-to-left (Urdu) ---------- */
 [dir='rtl'] .section-copy {
@@ -1000,19 +475,12 @@ select.field__input--plain option {
   left: var(--layout-gutter);
 }
 
-[dir='rtl'] .site-menu {
-  right: auto;
-  left: var(--layout-menu-right);
-}
-
 [dir='rtl'] .pdp-panel,
 [dir='rtl'] .pdp-section {
   margin-left: 0;
   margin-right: var(--layout-panel-left);
 }
 
-[dir='rtl'] .pdp-hotspots,
-[dir='rtl'] .hotspot-panel,
 [dir='rtl'] .pdp-stage__hint {
   left: auto;
   right: var(--layout-text-inset);
@@ -1026,41 +494,6 @@ select.field__input--plain option {
 }
 
 @media (max-width: 1023px) {
-  .checkout__layout,
-  .builder__layout {
-    grid-template-columns: 1fr;
-  }
-
-  .checkout__summary {
-    position: static;
-  }
-
-  .pdp-hotspots {
-    left: var(--space-md);
-    top: var(--space-sm);
-  }
-
-  .hotspot__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-  }
-
-  .hotspot {
-    min-width: var(--control-size);
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  .hotspot-panel {
-    left: var(--space-md);
-    right: var(--space-md);
-    bottom: calc(var(--control-size) + var(--space-lg) + var(--notice-h, 0px));
-  }
 
   [dir='rtl'] .pdp-panel,
   [dir='rtl'] .pdp-section {
@@ -1069,23 +502,9 @@ select.field__input--plain option {
 }
 
 @media (max-width: 767px) {
-  .checkout,
-  .builder,
-  .story {
-    padding-left: var(--space-md);
-    padding-right: var(--space-md);
-  }
 
   .checkout__pair {
     grid-template-columns: 1fr;
-  }
-
-  .builder__slots--24 {
-    grid-template-columns: repeat(4, var(--size-can-top));
-  }
-
-  .story__title {
-    font-size: var(--font-size-3xl);
   }
 
   [dir='rtl'] .section-copy {
@@ -1095,27 +514,7 @@ select.field__input--plain option {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hotspot,
-  .slot__button,
-  .carton .slot__button.is-landing,
   .bag__undo {
     animation: none;
   }
-}
-
-.story__seal {
-  display: grid;
-  justify-items: end;
-  margin-bottom: calc(var(--space-xl) * -1);
-}
-
-.story__seal .halal-seal {
-  width: min(var(--size-seal), 40vw);
-}
-
-/* Privacy page lists: plain, readable, no bullets (each item is a full sentence). */
-.story-block__list {
-  display: grid;
-  gap: var(--space-sm);
-  list-style: none;
 }

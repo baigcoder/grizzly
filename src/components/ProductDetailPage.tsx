@@ -2,9 +2,9 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   formatPrice,
   getProductBySlug,
-  getProductThumbUrl,
   getRelatedProducts,
   PLACEHOLDER_PRICING,
+  PRODUCTS,
   type PackOption,
 } from '../data/products';
 import { BENEFITS } from '../data/benefits';
@@ -16,7 +16,7 @@ import { QuantityStepper } from './QuantityStepper';
 import { RevealText } from './RevealText';
 import { ButtonLabel } from './ButtonLabel';
 import { BenefitIcon } from './BenefitIcons';
-import { flyToBag } from './flyToBag';
+import { flyToBag, shownShot } from './flyToBag';
 import { prefersReducedMotion } from '../hooks/useSmoothScroll';
 
 /** Phones and narrow tablets (the stacked layout, the 3D stage above the purchase panel). */
@@ -52,6 +52,7 @@ function glideToTop(duration: number): () => void {
 import { InfoDrawer } from './InfoDrawer';
 import { LimitedCountdown } from './LimitedCountdown';
 import { sharePoster, type ShareOutcome } from './sharePoster';
+import { CanShot } from './CanShot';
 
 interface ProductDetailPageProps {
   slug: string;
@@ -59,9 +60,8 @@ interface ProductDetailPageProps {
   onRotate: (deltaX: number, deltaY: number) => void;
   /** Release speed of a drag (px per ms): the can keeps spinning and slows down. */
   onFling: (velocityX: number) => void;
-  /** The chosen pack's can count: the 3D scene shows that many cans in a tray behind the hero can. */
+  /** The chosen pack's can count: the 3D scene packs that many cans in the hero can's place. */
   onPackChange: (count: number) => void;
-  onView: (view: 'FRONT' | 'BACK') => void;
   onHighlightBenefit: (index: number) => void;
   isWebglAvailable: boolean;
 }
@@ -75,7 +75,7 @@ const ADD_LABEL: Record<AddState, string> = {
   error: 'Add to bag',
 };
 
-export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNavigate, onRotate, onFling, onPackChange, onView, onHighlightBenefit, isWebglAvailable }) => {
+export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNavigate, onRotate, onFling, onPackChange, onHighlightBenefit, isWebglAvailable }) => {
   const product = getProductBySlug(slug);
   const { addItem, persistent } = useCart();
   const [packId, setPackId] = useState<PackOption['id']>(defaultPackId);
@@ -84,7 +84,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
   const [quantity, setQuantity] = useState(1);
   const [addState, setAddState] = useState<AddState>('idle');
   const [message, setMessage] = useState('');
-  const [hotspot, setHotspot] = useState(-1);
   const [infoOpen, setInfoOpen] = useState(false);
   const [shareState, setShareState] = useState<ShareOutcome | 'working' | 'idle'>('idle');
   const timers = useRef<number[]>([]);
@@ -103,21 +102,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
     observer.observe(button);
     return () => observer.disconnect();
   }, [slug]);
-  // The can turns to its back label (nutrition and facts) while the facts section is on screen, and back to the
-  // front above it. A manual Front / Back choice or a drag still works in between.
-  const factsRef = useRef<HTMLElement>(null);
-  const autoViewRef = useRef<'FRONT' | 'BACK'>('FRONT');
   const packGroupId = useId();
 
   useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
 
-  // Reset the purchase panel and the can when switching product.
+  // Another flavor keeps the pack and quantity already chosen; only the last add's message goes.
   useEffect(() => {
-    setPackId(defaultPackId());
-    setQuantity(1);
     setAddState('idle');
     setMessage('');
-    setHotspot(-1);
     onHighlightBenefit(-1);
   }, [slug, onHighlightBenefit]);
 
@@ -140,23 +132,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
     return glideToTop(Math.min(900, 380 + window.scrollY * 0.5));
   }, [chosenCount, onPackChange]);
   useEffect(() => () => onPackChange(1), [onPackChange]);
-
-  useEffect(() => {
-    const facts = factsRef.current;
-    if (!facts || typeof IntersectionObserver === 'undefined') return;
-    autoViewRef.current = 'FRONT';
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        const next = entry.isIntersecting ? 'BACK' : entry.boundingClientRect.top > 0 ? 'FRONT' : autoViewRef.current;
-        if (next === autoViewRef.current) return;
-        autoViewRef.current = next;
-        onView(next);
-      },
-      { threshold: 0.25 }
-    );
-    observer.observe(facts);
-    return () => observer.disconnect();
-  }, [slug, onView]);
 
   if (!product) {
     return (
@@ -193,17 +168,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
         audioManager.play('open');
         setAddState('added');
         setMessage(`${product.name}, ${pack.label} × ${quantity} added to your bag.`);
-        if (addButtonRef.current) flyToBag(getProductThumbUrl(product), addButtonRef.current);
+        if (addButtonRef.current) flyToBag(shownShot(product.slug), addButtonRef.current);
         timers.current.push(window.setTimeout(() => setAddState('idle'), 2200));
       }, 320)
     );
-  };
-
-  const openHotspot = (index: number) => {
-    const next = hotspot === index ? -1 : index;
-    setHotspot(next);
-    onView(next >= 0 ? 'BACK' : 'FRONT');
-    onHighlightBenefit(next);
   };
 
   return (
@@ -211,30 +179,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
       <section className="pdp-hero">
         {isWebglAvailable ? (
           <DragStage onRotate={onRotate} onFling={onFling} label={`${product.name} can`}>
-            <div className={`pdp-hotspots ${chosenCount > 1 && hotspot < 0 ? 'is-pack' : ''}`} role="group" aria-label="What’s on the label">
-              {BENEFITS.map((benefit, index) => (
-                <button
-                  key={benefit.id}
-                  type="button"
-                  className={`hotspot ${hotspot === index ? 'is-active' : ''}`}
-                  style={{ '--i': index } as React.CSSProperties}
-                  aria-expanded={hotspot === index}
-                  aria-controls="hotspot-panel"
-                  onClick={() => openHotspot(index)}
-                >
-                  <span className="hotspot__dot" aria-hidden="true"><BenefitIcon type={benefit.iconType} size={16} /></span>
-                  <span className="hotspot__label">{benefit.title}</span>
-                </button>
-              ))}
-            </div>
-            <div id="hotspot-panel" className="hotspot-panel" role="status">
-              {hotspot >= 0 && (
-                <>
-                  <p className="hotspot-panel__title">{BENEFITS[hotspot].title}</p>
-                  <p className="hotspot-panel__text">{publicText(BENEFITS[hotspot].description)}</p>
-                </>
-              )}
-            </div>
             <p className="pdp-stage__hint" id="drag-hint">
               <svg viewBox="0 0 24 12" aria-hidden="true"><path d="M3 6h18M7 2 3 6l4 4M17 2l4 4-4 4" /></svg>
               <span className="pdp-stage__hint-pointer">Drag to turn</span>
@@ -243,7 +187,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
           </DragStage>
         ) : (
           <div className="pdp-stage pdp-stage--static">
-            <img src={getProductThumbUrl(product)} alt={`${product.name} can`} />
+            <CanShot slug={product.slug} alt={`${product.name} can`} sizes="24vh" />
           </div>
         )}
 
@@ -253,8 +197,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
             All flavors
           </a>
 
-          <RevealText key={product.slug} id="pdp-title" as="h1" className="pdp-panel__title display" lines={[product.line1, product.line2].filter(Boolean)} label={product.name} joiner={product.name.includes(' ') ? ' ' : ''} />
-          {product.edition && <p className="pdp-price__note pdp-panel__edition">{product.edition}</p>}
+          <RevealText key={product.slug} id="pdp-title" as="h1" split="lines" className="pdp-panel__title display" lines={[product.line1, product.line2].filter(Boolean)} label={product.name} joiner={product.name.includes(' ') ? ' ' : ''} />
+          <FlavorRow current={product.slug} onNavigate={onNavigate} />
+          {product.edition && <p className="pdp-panel__edition">{product.edition}</p>}
           <LimitedCountdown slug={product.slug} />
           <p className="pdp-panel__tagline">{product.tagline}</p>
 
@@ -271,7 +216,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
 
           <div className="pdp-price">
             <span className="pdp-price__total" aria-live="polite">{formatPrice(lineTotal)}</span>
-            <span className="pdp-price__unit">{formatPrice(pack.unitPrice)} per can</span>
+            {pack.count * quantity > 1 && <span className="pdp-price__unit">{formatPrice(pack.unitPrice)} per can</span>}
             {PLACEHOLDER_PRICING && <span className="pdp-price__note">Placeholder price</span>}
           </div>
 
@@ -357,8 +302,23 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
         </div>
       </section>
 
-      <section ref={factsRef} className="pdp-section" aria-labelledby="facts-title">
-        <h2 id="facts-title" className="pdp-section__title display">{product.name} facts</h2>
+      {/* the can turns to its facts panel as this scrolls in; pointing at a line lights the same line on the label */}
+      <section className="pdp-section pdp-section--facts" aria-labelledby="facts-title">
+        <h2 id="facts-title" className="pdp-section__title display">What’s in the can</h2>
+        <ul className="pdp-inside-list">
+          {BENEFITS.map((benefit, index) => (
+            <li
+              key={benefit.id}
+              className="pdp-inside-list__item"
+              onPointerEnter={(event) => event.pointerType !== 'touch' && chosenCount === 1 && onHighlightBenefit(index)}
+              onPointerLeave={() => onHighlightBenefit(-1)}
+            >
+              <span className="pdp-inside-list__icon" aria-hidden="true"><BenefitIcon type={benefit.iconType} size={20} /></span>
+              <h3 className="pdp-inside-list__title">{benefit.title}</h3>
+              <p className="pdp-inside-list__text">{publicText(benefit.description)}</p>
+            </li>
+          ))}
+        </ul>
         <dl className="facts">
           {/* only confirmed facts are public (unconfirmed rows read "To be confirmed") */}
           {productFacts(product).filter((fact) => fact.confirmed).map((fact) => (
@@ -433,7 +393,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
                   onNavigate(`/products/${item.slug}`);
                 }}
               >
-                <img src={getProductThumbUrl(item)} alt="" loading="lazy" width="120" height="213" />
+                <CanShot slug={item.slug} sizes="7rem" loading="lazy" />
                 <span className="related__name">{item.name}</span>
                 <span className="related__price">From {formatPrice(item.packOptions[0].price)}</span>
               </a>
@@ -483,6 +443,31 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
     </article>
   );
 };
+
+/** Every flavor, right under the name: picking one spins the can into its new label without leaving the page. */
+const FlavorRow: React.FC<{ current: string; onNavigate: (url: string) => void }> = ({ current, onNavigate }) => (
+  <nav className="flavor-row" aria-label="Flavors">
+    <ul className="flavor-row__list">
+      {PRODUCTS.map((item) => (
+        <li key={item.slug} data-accent={item.accentToken}>
+          <a
+            className="flavor-row__link"
+            href={`/products/${item.slug}`}
+            aria-current={item.slug === current ? 'page' : undefined}
+            title={item.name}
+            onClick={(event) => {
+              event.preventDefault();
+              if (item.slug !== current) onNavigate(`/products/${item.slug}`);
+            }}
+          >
+            <CanShot slug={item.slug} sizes="2rem" />
+            <span className="sr-only">{item.name}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+);
 
 /**
  * Related cards lean toward the pointer (a few degrees) with a sheen that follows it: CSS variables only, set on the

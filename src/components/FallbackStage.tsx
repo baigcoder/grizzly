@@ -1,10 +1,10 @@
 import React from 'react';
 import { FLAVORS } from '../data/flavors';
-import { getProductThumbUrl } from '../data/products';
+import { CanShot } from './CanShot';
 
 interface FallbackStageProps {
   activeIndex: number;
-  /** False on plain pages that skip the 3D scene on phones: the night backdrop only, no packshot. */
+  /** False on plain pages that skip the 3D scene on phones: the studio backdrop only, no packshot. */
   showCan?: boolean;
 }
 
@@ -14,7 +14,7 @@ export const FallbackStage: React.FC<FallbackStageProps> = ({ activeIndex, showC
   return (
     <div className="fallback-stage" aria-hidden="true">
       <span className="fallback-stage__night" />
-      {showCan && <img src={getProductThumbUrl({ slug: flavor.id })} alt="" />}
+      {showCan && <CanShot slug={flavor.id} sizes="20vh" />}
     </div>
   );
 };

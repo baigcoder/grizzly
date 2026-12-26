@@ -4,7 +4,7 @@
  * old cans until its copy expires. Bump this whenever the labels or the product renders are rebuilt, so every browser
  * fetches the new files once.
  */
-export const ART_VERSION = '2';
+export const ART_VERSION = '3';
 
 /** `url` with the art version appended (the static host ignores the query; the browser cache keys on it). */
 export const versioned = (url: string) => `${url}?v=${ART_VERSION}`;

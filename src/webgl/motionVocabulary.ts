@@ -21,7 +21,7 @@ export const MOTION_RATE = {
 
 /**
  * Weight of a full 250 ml can (canPhysics.ts): it swings on a ~2 Hz pendulum with its liquid trailing on a slower
- * ~1 Hz spring. A damping ratio near 0.2 shows two or three wobbles; the tilt never passes ~4°.
+ * ~1 Hz spring. A damping ratio near 0.2 shows two or three wobbles; the tilt never passes ~8°.
  */
 export const CAN_PHYSICS = {
   canHz: 2.2,
@@ -35,8 +35,8 @@ export const CAN_PHYSICS = {
   pitchGain: 0.1, // toward the camera: the ring's curve alone would nod every can
   /** Carrier acceleration cap, world units/s²: a teleport or a hitch never throws a can. */
   maxAcceleration: 90,
-  /** Soft cap on the tilt, radians (≈4°). */
-  maxTilt: 0.07,
+  /** Soft cap on the tilt, radians (≈8°). */
+  maxTilt: 0.14,
 } as const;
 
 /** Exponential damping factor for one frame: 1 - e^(-rate * delta). The same feel at 30, 60 or 144 fps. */

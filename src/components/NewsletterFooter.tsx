@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { BRAND, NEWSLETTER_OFFER, isTodo } from '../data/brand';
-import { PRODUCTS, getProductThumbUrl } from '../data/products';
+import { BRAND, NEWSLETTER_OFFER, STORES, isTodo } from '../data/brand';
+import { PRODUCTS } from '../data/products';
 import { ButtonLabel } from './ButtonLabel';
+import { CanShot } from './CanShot';
 
 type Status = 'idle' | 'submitting' | 'success' | 'error';
 
@@ -40,7 +41,7 @@ export const NewsletterFooter: React.FC<{ onNavigate?: (url: string) => void }> 
     <section id="newsletter" className="home-section newsletter" aria-labelledby="newsletter-title">
       <p className="newsletter__eyebrow">{PRODUCTS.length} flavors · One pack</p>
       <h2 id="newsletter-title" className="newsletter__title display" aria-label="Join the pack">
-        <span className="newsletter__title-outline" aria-hidden="true">Join</span>
+        <span aria-hidden="true">Join</span>
         <span aria-hidden="true">the pack</span>
       </h2>
       <ul className="newsletter__fan" aria-label="The range">
@@ -55,7 +56,7 @@ export const NewsletterFooter: React.FC<{ onNavigate?: (url: string) => void }> 
                 onNavigate(`/products/${product.slug}`);
               }}
             >
-              <img src={getProductThumbUrl(product)} alt="" width={187} height={491} loading="lazy" decoding="async" />
+              <CanShot slug={product.slug} sizes="8rem" loading="lazy" />
             </a>
           </li>
         ))}
@@ -115,7 +116,7 @@ const FOOTER_LINKS: Array<[string, string]> = [
   ['/limited', 'Limited editions'],
   ['/mix', 'Mix your pack'],
   ['/halal-zamzam', 'Halal and Zamzam'],
-  ['/stores', 'Find a store'],
+  ...(STORES.length > 0 ? [['/stores', 'Find a store'] as [string, string]] : []),
   ['/about', 'About us'],
 ];
 

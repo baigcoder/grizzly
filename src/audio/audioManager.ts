@@ -86,7 +86,9 @@ class AudioManager {
   private attachGestureUnlock() {
     const events = ['click', 'pointerdown', 'touchstart', 'keydown', 'wheel'] as const;
     const unlock = () => {
-      this.initContext();
+      // Sound is off until the visitor turns it on: building the audio graph on their first click or scroll anyway cost
+      // that first gesture a fifth of a second.
+      if (!this.muted) this.initContext();
       if (this.ctx && this.ctx.state === 'suspended' && !this.muted) this.ctx.resume().catch(() => {});
       this.unlocked = true;
       events.forEach((name) => window.removeEventListener(name, unlock));

@@ -1,9 +1,9 @@
 import React from 'react';
-import { getProductBySlug } from '../data/products';
+import { getProductBySlug, getProductThumbUrl } from '../data/products';
 import { LimitedCountdown } from './LimitedCountdown';
 import { ButtonLabel } from './ButtonLabel';
-import { versioned } from '../data/assetVersion';
 import { Can3D } from './Can3D';
+import { CanShot } from './CanShot';
 
 
 interface Edition {
@@ -59,7 +59,6 @@ const EDITIONS: Edition[] = [
   },
 ];
 
-const thumb = (slug: string) => versioned(`/products/thumbs/${slug}.webp`);
 
 /**
  * Limited editions: a cinematic hero (the three cans fanned over their colour glows), then one panel per edition in
@@ -89,7 +88,7 @@ export const LimitedPage: React.FC<{ onNavigate: (url: string) => void }> = ({ o
         <ul className="limited__fan" aria-hidden="true">
           {EDITIONS.map((edition, index) => (
             <li key={edition.slug} style={{ '--i': index - 1, '--glow': edition.field } as React.CSSProperties}>
-              <img src={thumb(edition.slug)} alt="" width={187} height={491} decoding="async" />
+              <CanShot slug={edition.slug} sizes="12rem" />
             </li>
           ))}
         </ul>
@@ -135,7 +134,7 @@ export const LimitedPage: React.FC<{ onNavigate: (url: string) => void }> = ({ o
             </div>
             <div className="edition__stage" aria-hidden="true">
               <span className="edition__ring" />
-              <Can3D slug={edition.slug} fallbackSrc={thumb(edition.slug)} className="edition__can" />
+              <Can3D slug={edition.slug} fallbackSrc={getProductThumbUrl(edition)} className="edition__can" />
             </div>
           </section>
         );

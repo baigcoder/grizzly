@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type Lenis from 'lenis';
 import type Snap from 'lenis/snap';
 
@@ -196,8 +196,8 @@ export function useSmoothScroll(
 
   useEffect(() => {
     if (!enabled || prefersReducedMotion()) return;
-    // Lenis is only for the home story: it loads (as its own chunk) when the home page needs it, never on shop,
-    // bag or checkout.
+    // Lenis is for the pages with a 3D can that moves with the scroll (home, product): it loads as its own chunk when
+    // one of them needs it, never on shop, bag or checkout.
     let cancelled = false;
     let cleanup: () => void = () => {};
     void Promise.all([import('lenis'), import('lenis/snap')]).then(([{ default: LenisCtor }, { default: SnapCtor }]) => {
@@ -317,5 +317,11 @@ export function useSmoothScroll(
     }
   };
 
-  return { lenisRef, scrollToElement };
+  /** Jumps to the top at once, also in the middle of a glide (which would otherwise carry on from the old place). */
+  const scrollToTop = useCallback(() => {
+    if (lenisRef.current) lenisRef.current.scrollTo(0, { immediate: true, force: true });
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+
+  return { lenisRef, scrollToElement, scrollToTop };
 }

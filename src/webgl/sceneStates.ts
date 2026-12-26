@@ -15,14 +15,10 @@ export interface SceneStateConfig {
   stage: {
     floorY: number;
     reflect: number;
-    mountains: number;
-    moon: number;
-    mistFg: number;
     glow: number;
-    stars: number;
-    /** 0 night stage, 1 full-bleed flavor colour field. */
+    /** The close-ups: the flavor's light alone, behind the can. */
     field: number;
-    /** 0 night stage, 1 neutral grey product studio. */
+    /** The wide shots: backlight, ridge line and wet floor. */
     studio: number;
   };
   spacing: number;
@@ -43,12 +39,10 @@ const cam = (posX: number, posY: number, posZ: number, rotX = 0, rotY = 0, rotZ 
 
 const LIGHT = { pointerInfluence: 0.15 };
 
-// The reference never leaves the studio: no night sky, mountains, moon or stars anywhere on the page. Every section is
-// the grey product studio or a flavor colour field.
-const STAGE = { floorY: -3.6, reflect: 1, mountains: 0, moon: 0, mistFg: 0.7, glow: 1, stars: 0, field: 0, studio: 1 };
-/** Close-ups fill the frame with label: the night recedes to a faint glow. */
-/** Close-ups leave the night for the flavor's own colour field (the can is the only object). */
-const STAGE_CLOSE = { floorY: -9, reflect: 0, mountains: 0, moon: 0, mistFg: 0.15, glow: 1.15, stars: 0, field: 0.85, studio: 0 };
+// One place for the whole page: the dark studio (stage.ts).
+const STAGE = { floorY: -3.6, reflect: 1, glow: 1, field: 0, studio: 1 };
+/** Close-ups: no floor, the can in its own colour's light. */
+const STAGE_CLOSE = { floorY: -9, reflect: 0, glow: 1.15, field: 0.85, studio: 0 };
 
 /**
  * Benefit chapters, as in the reference: the camera sits at z 12, a little below and rolled (-10° then +5°, alternating),
@@ -92,7 +86,7 @@ export const SCENE_STATES: Record<string, SceneStateConfig> = {
       spin: 0,
     },
     lighting: LIGHT,
-    stage: { ...STAGE, studio: 1, mistFg: 0.2 },
+    stage: { ...STAGE, studio: 1 },
     spacing: CAROUSEL_CONFIG.spacing,
     wave: 1,
     swirl: 0,
@@ -107,7 +101,7 @@ export const SCENE_STATES: Record<string, SceneStateConfig> = {
     // can this large, so the page felt still under the mouse)
     lighting: { ...LIGHT, pointerInfluence: 0.2 },
     // no floor: the can floats in its colour field
-    stage: { ...STAGE, floorY: -9, reflect: 0, mistFg: 0.2, stars: 0, field: 1 },
+    stage: { ...STAGE, floorY: -9, reflect: 0, field: 1, studio: 0 },
     spacing: CAROUSEL_CONFIG.spacing,
     wave: 0,
     swirl: 0,
@@ -117,8 +111,8 @@ export const SCENE_STATES: Record<string, SceneStateConfig> = {
   benefit01: benefit(0),
   benefit02: benefit(1),
   benefit03: benefit(2),
-  // Zamzam: the same close-up as the other benefits, its block lit (the dawn light and rosette of
-  // moments/zamzamPool.ts glow behind the can).
+  // Zamzam: the same close-up as the other benefits, its block lit, while the water of
+  // moments/zamzamWater.ts climbs the frame.
   benefit04: benefit(3),
 
   // The tagline ("no bullshit"): the camera pulls back to z 8 on a 45 degree lens, the can behind the plane a little
@@ -127,7 +121,7 @@ export const SCENE_STATES: Record<string, SceneStateConfig> = {
     camera: { posX: 0, posY: 0, posZ: 8, fov: 45, rotX: 0, rotY: 0, rotZ: 0 },
     product: { scale: 1, posX: 0, posY: 0, posZ: -0.5, rotX: -20 * DEG, rotY: FRONT_YAW, rotZ: -5 * DEG, spin: 0 },
     lighting: LIGHT,
-    stage: { ...STAGE, floorY: -3.4, mistFg: 0.35, field: 1, studio: 0 },
+    stage: { ...STAGE, floorY: -3.4, field: 1, studio: 0 },
     spacing: CAROUSEL_CONFIG.spacing,
     wave: 0,
     swirl: 0,
@@ -136,10 +130,11 @@ export const SCENE_STATES: Record<string, SceneStateConfig> = {
   // Finale: every can on one tight, twisting row in the grey studio (no floor reflection).
   range: {
     // closer than before (z 32): as in the reference, the row runs past both edges of the frame
-    camera: cam(0, 0.3, 28.5, 0.02),
+    // (and a little above it, so its high end clears the menu)
+    camera: cam(0, 0.95, 28.5, 0.02),
     product: { scale: 1.04, posX: 0, posY: 0, posZ: 0, rotX: 0, rotY: 0, rotZ: 0, spin: 0 },
     lighting: { ...LIGHT, pointerInfluence: 0 },
-    stage: { ...STAGE, floorY: -2.3, reflect: 0, mistFg: 0.2, glow: 0.4, studio: 1 },
+    stage: { ...STAGE, floorY: -2.3, reflect: 0, glow: 0.4, studio: 1 },
     spacing: CAROUSEL_CONFIG.spacing,
     wave: 0,
     swirl: 1,
@@ -151,7 +146,7 @@ export const SCENE_STATES: Record<string, SceneStateConfig> = {
     camera: cam(0, -3.6, 28.5, 0.02), // the cans' lower halves hang into the top of the frame
     product: { scale: 1.12, posX: 0, posY: 0, posZ: 0, rotX: 0, rotY: 0, rotZ: 0, spin: 0 },
     lighting: { ...LIGHT, pointerInfluence: 0 },
-    stage: { ...STAGE, floorY: -2.3, reflect: 0, glow: 0.2, mistFg: 0.45 },
+    stage: { ...STAGE, floorY: -2.3, reflect: 0, glow: 0.2 },
     spacing: CAROUSEL_CONFIG.spacing,
     wave: 0,
     swirl: 1,
@@ -162,7 +157,7 @@ export const SCENE_STATES: Record<string, SceneStateConfig> = {
     camera: cam(0, -16, 32, 0.02),
     product: { scale: 1.12, posX: 0, posY: 0, posZ: 0, rotX: 0, rotY: 0, rotZ: 0, spin: 0 },
     lighting: { ...LIGHT, pointerInfluence: 0 },
-    stage: { ...STAGE, floorY: -2.3, reflect: 0, glow: 0.1, mistFg: 0.9 },
+    stage: { ...STAGE, floorY: -2.3, reflect: 0, glow: 0.1 },
     spacing: CAROUSEL_CONFIG.spacing,
     wave: 0,
     swirl: 1,

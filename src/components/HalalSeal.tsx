@@ -16,7 +16,7 @@ const WORD_SCALE = 0.3;
 /**
  * The halal seal, drawn line by line while the Zamzam chapter is active: outer ring, inner ring,
  * ticks, then the Arabic word. Decorative (the claim is in the chapter copy and caption). `inline` is the compact
- * badge under the Zamzam chapter copy (the can stands over the water on the right, see webgl/moments/zamzamPool.ts).
+ * badge under the Zamzam chapter copy.
  */
 export const HalalSeal: React.FC<{ inline?: boolean }> = ({ inline = false }) => (
   <div className={`halal-seal ${inline ? 'halal-seal--inline' : ''}`}>

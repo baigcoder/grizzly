@@ -46,3 +46,6 @@ Public third-party descriptions of the experience characterize it as a Webflow +
 - Scroll synchronization can cause jank if implemented via React state.
 - Large texture sets can increase memory pressure.
 - Audio APIs require user gesture and browser permission considerations.
+
+## Current Status
+The site is being redesigned. Read `docs/HANDOFF.md` first: state of the work, open issues, how to check changes.

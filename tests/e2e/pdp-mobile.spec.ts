@@ -1,16 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Mobile product page: the buying decision is visible on the first screen (flavor, price, a trust
- * signal, an Add to bag control) and nothing important sits under the sticky bar.
- * Baseline from the audit: Add to bag at y≈1284 on an 844px screen.
+ * Mobile product page: flavor, price and a trust signal are on the first screen. The sticky bar follows the rule in
+ * docs/HERO_SCROLL_AUDIT.md: hidden while the main Add to bag button is still ahead (it would cover the pack sizes),
+ * on screen once that button has scrolled away.
  */
+const pastMainButton = (page: Page) =>
+  page.locator('.pdp-buy__add').evaluate((button) => window.scrollTo({ top: button.getBoundingClientRect().bottom + window.scrollY + 40, behavior: 'instant' }));
+
 async function ready(page: Page) {
   await expect(page.getByRole('progressbar', { name: 'Loading Grizzly Energy' })).toBeHidden({ timeout: 30_000 });
 }
 
 for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 430, height: 932 }]) {
-  test(`phone ${size.width}x${size.height}: price, trust and Add to bag in the first screen`, async ({ page }) => {
+  test(`phone ${size.width}x${size.height}: price and trust in the first screen, Add to bag always in reach`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.addInitScript(() => window.localStorage.setItem('grizzly_notice_v1', '1'));
     await page.setViewportSize(size);
@@ -27,7 +30,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { 
     await inFirstScreen(page.locator('.pdp-price__total'), 'price');
     await inFirstScreen(page.locator('.trust-badges'), 'trust badges');
     const bar = page.locator('.pdp-buybar.is-visible');
+    await expect(bar).toHaveCount(0);
+    await pastMainButton(page);
     await expect(bar).toBeVisible();
+    await page.waitForTimeout(500); // the bar slides in
     await inFirstScreen(bar.getByRole('button', { name: /add to bag/i }), 'sticky Add to bag');
     const barBox = (await bar.boundingBox())!;
     expect(barBox.height).toBeGreaterThanOrEqual(44);
@@ -41,8 +47,7 @@ test('phone: sticky Add to bag adds the selected pack, shows success and the bag
   await page.goto('/products/peach');
   await ready(page);
   await page.locator('.pack-option', { hasText: '12 cans' }).click();
-  // With the main Add to bag button in view the bar steps aside; back at the top it is there again.
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await pastMainButton(page);
   const bar = page.locator('.pdp-buybar.is-visible');
   await expect(bar).toContainText('12 cans × 1');
   await bar.getByRole('button', { name: /add to bag/i }).click();
@@ -64,15 +69,19 @@ test('phone: keyboard order stays back, pack, quantity, add', async ({ page }) =
   expect(tops, 'visual order matches DOM/keyboard order').toEqual(sorted);
 });
 
-test('phone 360x740: even the limited edition shows its price and Add to bag in the first screen', async ({ page }) => {
+test('phone 360x740: the limited edition shows its price in the first screen and keeps Add to bag in reach', async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => window.localStorage.setItem('grizzly_notice_v1', '1'));
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/products/blackout-berry');
   await ready(page);
+  const price = (await page.locator('.pdp-price__total').boundingBox())!;
+  expect(price.y + price.height).toBeLessThanOrEqual(740);
+  await pastMainButton(page);
   const bar = page.locator('.pdp-buybar.is-visible');
   await expect(bar).toBeVisible();
-  await expect(bar).toContainText(/Rs\s?1,400/);
+  await expect(bar).toContainText(/Rs\s?250/); // opens on a single can
+  await page.waitForTimeout(500);
   const box = (await bar.getByRole('button', { name: /add to bag/i }).boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(740);
 });

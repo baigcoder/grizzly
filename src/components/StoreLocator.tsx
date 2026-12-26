@@ -1,10 +1,8 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { STORES, COMMERCE, type Store } from '../data/brand';
-import { PRODUCTS, getProductThumbUrl } from '../data/products';
 import { ButtonLabel } from './ButtonLabel';
-
-/** The three cans standing in the radar: the first flavors of the range, centre can first. */
-const HERO_CANS = [PRODUCTS[1], PRODUCTS[0], PRODUCTS[2]].filter(Boolean);
+import { CanRow } from './LitCan';
+import { useLamp } from '../hooks/useLamp';
 
 const provinceOf = (store: Store) => COMMERCE.provinces.find((name) => store.address.includes(name)) ?? '';
 
@@ -15,6 +13,8 @@ const provinceOf = (store: Store) => COMMERCE.provinces.find((name) => store.add
  * have a store, with their counts) and one card per store with directions.
  */
 export const StoreLocator: React.FC<{ onNavigate: (url: string) => void; stores?: Store[] }> = ({ onNavigate, stores = STORES }) => {
+  const pageRef = useRef<HTMLElement>(null);
+  useLamp(pageRef);
   const [query, setQuery] = useState('');
   const [province, setProvince] = useState('');
   const searchId = useId();
@@ -45,50 +45,32 @@ export const StoreLocator: React.FC<{ onNavigate: (url: string) => void; stores?
   };
 
   return (
-    <article className="stores" aria-labelledby="stores-title">
+    <article ref={pageRef} className="stores" aria-labelledby="stores-title">
       <header className="stores__hero">
-        <div className="stores__intro">
-          <p className="stores__eyebrow">Store locator</p>
-          <h1 id="stores-title" className="display stores__title">Find Grizzly</h1>
-          <p className="stores__lead">Shops and partners stocking Grizzly Energy across Pakistan.</p>
-          <p className={`stores__status ${empty ? 'is-pending' : ''}`}>
-            <span className="stores__status-dot" aria-hidden="true" />
-            {empty ? 'Retail partners launching soon' : `${stores.length} ${stores.length === 1 ? 'store' : 'stores'} in ${cities} ${cities === 1 ? 'city' : 'cities'}`}
-          </p>
-        </div>
-        <div className="stores__radar" aria-hidden="true">
-          <span className="stores__sweep" />
-          <span className="stores__cans">
-            {HERO_CANS.map((product) => (
-              <img key={product.slug} src={getProductThumbUrl(product)} alt="" width="187" height="491" />
-            ))}
-          </span>
-        </div>
+        <h1 id="stores-title" className="display story__title">Find Grizzly</h1>
+        <p className="stores__status">
+          {empty ? 'Retail partners launching soon' : `${stores.length} ${stores.length === 1 ? 'store' : 'stores'} in ${cities} ${cities === 1 ? 'city' : 'cities'}`}
+        </p>
       </header>
 
       {empty ? (
         <section className="stores__soon" aria-labelledby="stores-now-title">
-          <h2 id="stores-now-title" className="stores__section-title">Get it now</h2>
-          <p className="stores__soon-text">We’re lining up our first retail partners. Until they’re on the shelf, Grizzly comes to you.</p>
-          <ul className="stores__ways">
-            <li className="stores-way">
-              <span className="stores-way__index" aria-hidden="true">01</span>
-              <h3 className="stores-way__title">Order online</h3>
-              <p className="stores-way__text">Pick a flavor and a pack size, and pay cash on delivery at your door.</p>
-              <a className="button-primary button-primary--small" href="/shop" onClick={go('/shop')}>
+          <h2 id="stores-now-title" className="sr-only">Get it now</h2>
+          <div className="story__grid">
+            <section className="story-block">
+              <h3 className="story-block__title display">Order online</h3>
+              <p className="story-block__text">Pick a flavor and a pack size, and pay cash on delivery at your door.</p>
+              <a className="button-primary" href="/shop" onClick={go('/shop')}>
                 <ButtonLabel>Shop flavors</ButtonLabel>
               </a>
-            </li>
-            <li className="stores-way">
-              <span className="stores-way__index" aria-hidden="true">02</span>
-              <h3 className="stores-way__title">Mix your pack</h3>
-              <p className="stores-way__text">Can’t pick one? Fill a pack of 6, 12 or 24 with any flavors you like.</p>
-              <a className="stores-way__link" href="/mix" onClick={go('/mix')}>
-                Build a pack
-                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" /></svg>
-              </a>
-            </li>
-          </ul>
+            </section>
+            <section className="story-block">
+              <h3 className="story-block__title display">Mix your pack</h3>
+              <p className="story-block__text">Fill a pack of 6, 12 or 24 with any flavors you like.</p>
+              <a className="button-outline" href="/mix" onClick={go('/mix')}>Build a pack</a>
+            </section>
+          </div>
+          <CanRow onNavigate={onNavigate} />
         </section>
       ) : (
         <section className="stores__finder" aria-labelledby="stores-list-title">

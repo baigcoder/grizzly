@@ -82,6 +82,8 @@ test('under the CSP: home renders WebGL, decodes KTX2 textures, loads fonts, wit
 test('under the CSP: the shop works (add to bag, checkout confirmation) and the poster fetch is allowed', async ({ page }) => {
   test.setTimeout(120_000);
   const violations = await underHeaders(page);
+  // Installed Chrome opens the system share window, which waits for a person: take the save-the-file path instead.
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'canShare', { value: () => false, configurable: true }));
   await page.goto('/products/peach');
   await expect(page.getByRole('progressbar', { name: 'Loading Grizzly Energy' })).toBeHidden({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Add to bag' }).first().click();

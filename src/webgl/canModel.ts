@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CAN, LID_Y, TAB_PIVOT, getCanGeometry } from './canGeometry';
 import { SCENE_COLOR } from './palette';
+import { followStudio, studioTurn } from './liveLight';
 
 /**
  * Grizzly can asset and material pipeline.
@@ -33,45 +34,6 @@ export const createFlatNormalTexture = (): THREE.Texture => createSolidTexture(1
 
 /** Satin-black surface (G roughness, B metalness) used until the real map loads. */
 export const createNeutralSurfaceTexture = (): THREE.Texture => createSolidTexture(255, 110, 90, false);
-
-/**
- * Machined rings for the can ends: a thin strip of roughness values along the lathe profile (uv.y runs along the
- * profile, so every row is one concentric ring of the lid or base). Polished bands alternate with slightly duller
- * tooling marks, so the ends mirror the studio in crisp rings instead of one uniform white band. Generated once.
- *
- * Smooth on purpose, and mip-mapped: a random value per row (plus a spike every third row), read without filtering,
- * turned the small ends of the hero cans into grainy, sparkling noise as each pixel jumped between rows.
- */
-let cachedRingTexture: THREE.Texture | null = null;
-
-function getRingTexture(): THREE.Texture {
-  if (cachedRingTexture) return cachedRingTexture;
-  const rows = 256;
-  const data = new Uint8Array(4 * rows * 4);
-  for (let y = 0; y < rows; y += 1) {
-    // a few broad polished / satin bands, with faint fine rings riding on them
-    const band = 0.5 + 0.5 * Math.sin(y * 0.21);
-    const fine = 0.5 + 0.5 * Math.sin(y * 1.3);
-    const value = Math.round(255 * (0.5 + 0.3 * band + 0.06 * fine));
-    for (let x = 0; x < 4; x += 1) {
-      const k = (y * 4 + x) * 4;
-      data[k] = value;
-      data[k + 1] = value; // G: roughness
-      data[k + 2] = value;
-      data[k + 3] = 255;
-    }
-  }
-  const texture = new THREE.DataTexture(data, 4, rows, THREE.RGBAFormat);
-  texture.colorSpace = THREE.NoColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.ClampToEdgeWrapping;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  cachedRingTexture = texture;
-  return texture;
-}
 
 // Shared brushed-aluminium grain (horizontal streaks), generated once. One texture for every can.
 let cachedBrushTexture: THREE.Texture | null = null;
@@ -140,7 +102,7 @@ export interface CanSurfaceUniforms {
   /** Thin fresnel rim in the can's own flavor accent. */
   uRimColor: { value: THREE.Color };
   uRimStrength: { value: number };
-  /** Light off moving water (the Zamzam chapter): a shifting gold web on the can's lower body. 0 = off. */
+  /** Light off moving water (the Zamzam chapter): a shifting web of light on the can's lower body. 0 = off. */
   uCaustic: { value: number };
   uCausticTime: { value: number };
   /** The flavor's finish (see CAN_FINISH): brightness curve, saturation, ink metalness, ink gloss. */
@@ -148,6 +110,8 @@ export interface CanSurfaceUniforms {
   uInkSat: { value: number };
   uInkMetal: { value: number };
   uInkRough: { value: number };
+  /** Raises what the wall mirrors (liveLight.ts): 0 for a can seen level, more for one seen from above. */
+  uStudioLift: { value: number };
 }
 
 /**
@@ -172,11 +136,12 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
     uInkSat: { value: 1 },
     uInkMetal: { value: 0 },
     uInkRough: { value: 1 },
+    uStudioLift: { value: 0 },
   };
   material.userData.surface = uniforms;
   material.customProgramCacheKey = () => 'gz-can-surface';
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, { uStudioTurn: studioTurn });
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -197,6 +162,12 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
         uniform float uInkRough;
         float gzMetal = 0.0;
         float gzBrush = 0.5;
+        // a pool of light with a soft, rounded edge: 1 over the block, 0 well outside it
+        float gzPool(vec2 p, vec4 r) {
+          vec2 h = max((r.zw - r.xy) * 0.5, vec2(0.001));
+          vec2 q = abs(p - (r.xy + r.zw) * 0.5) / (h + vec2(0.045, 0.05));
+          return 1.0 - smoothstep(0.35, 1.45, length(q)); // a round lamp: a squarer falloff read as a glowing patch
+        }
         float gzRect(vec2 p, vec4 r, float soft) {
           vec2 lo = smoothstep(r.xy - soft, r.xy + soft, p);
           vec2 hi = 1.0 - smoothstep(r.zw - soft, r.zw + soft, p);
@@ -226,16 +197,17 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
           #ifdef USE_METALNESSMAP
             // bare metal keeps the label's own metal colour (silver, or the gold / copper of a limited edition),
             // brushed; lifting it toward a fixed silver turned every tinted metal white
-            vec3 bare = gzInk * (0.88 + 0.24 * gzBrush);
+            vec3 bare = min(gzInk * 1.12, vec3(1.0)) * (0.7 + 0.6 * gzBrush);
           #else
             vec3 bare = max(deepInk, vec3(0.86, 0.87, 0.9) * (0.88 + 0.24 * gzBrush) * 0.92);
           #endif
           diffuseColor.rgb = mix(deepInk, bare, gzMetal);
           // Benefit spotlight, as in the reference: the can goes dark and a soft pool of light rests on the active
           // block (feathered well past its edges), lifting it a little rather than blowing it out. A hard 1.7× box
-          // read as a pasted rectangle on the flat colour labels.
-          float gzSpot = gzRect(vMapUv, uGlowRect + vec4(-0.012, -0.02, 0.012, 0.02), 0.03) * step(0.001, uGlowStrength);
-          diffuseColor.rgb *= mix(1.0, 0.07, uLabelDim * (1.0 - gzSpot)) * (1.0 + 0.18 * uLabelDim * gzSpot);
+          // read as a pasted rectangle on the flat colour labels. The rest keeps a quarter of its colour: at 7% the
+          // metal went flat black and stopped looking like a can.
+          float gzSpot = gzPool(vMapUv, uGlowRect) * step(0.001, uGlowStrength);
+          diffuseColor.rgb *= mix(1.0, 0.24, uLabelDim * (1.0 - gzSpot)) * (1.0 + 0.18 * uLabelDim * gzSpot);
         #endif
         // out-of-focus cans fall to near-black silhouettes; their chrome ends and edges stay lit
         diffuseColor.rgb *= mix(0.07, 1.0, uFocus * uFocus);
@@ -247,7 +219,7 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
       .replace(
         '#include <roughnessmap_fragment>',
         `#ifdef USE_ROUGHNESSMAP
-          float roughnessFactor = roughness * texture2D(roughnessMap, vRoughnessMapUv).g * (0.85 + 0.3 * gzBrush) * mix(uInkRough, 1.0, gzMetal);
+          float roughnessFactor = roughness * texture2D(roughnessMap, vRoughnessMapUv).g * (0.85 + 0.3 * gzBrush) * mix(uInkRough, 0.95, gzMetal);
         #else
           float roughnessFactor = roughness * mix(0.46, 0.2, gzMetal) * (0.82 + 0.36 * gzBrush);
         #endif`
@@ -285,16 +257,14 @@ function applyCanSurfaceShader(material: THREE.MeshPhysicalMaterial | THREE.Mesh
             gzC = 1.17 - pow(gzC / 4.0, 1.4);
             float gzWeb = pow(abs(gzC), 8.0);
             float gzFoot = 1.0 - smoothstep(0.0, 0.72, vMapUv.y);
-            totalEmissiveRadiance += vec3(1.0, 0.74, 0.4) * gzWeb * gzFoot * (0.2 + 0.8 * gzFoot) * (1.0 - 0.85 * gzSpot) * uCaustic * 0.5;
+            totalEmissiveRadiance += vec3(0.62, 0.92, 1.0) * gzWeb * gzFoot * (0.2 + 0.8 * gzFoot) * (1.0 - 0.85 * gzSpot) * uCaustic * 0.5;
           }
           if (uGlowStrength > 0.001) {
-            // only the white type glows (its weakest channel is high; a bright flavor field's is not), with a faint
-            // tinted haze around the block
+            // only the white type glows (its weakest channel is high; a bright flavor field's is not)
             vec3 gzTexel = texture2D(map, vMapUv).rgb;
             float gzWhite = smoothstep(0.55, 0.92, min(gzTexel.r, min(gzTexel.g, gzTexel.b)));
             float core = gzRect(vMapUv, uGlowRect, 0.012);
-            float halo = gzRect(vMapUv, uGlowRect + vec4(-0.04, -0.05, 0.04, 0.05), 0.06);
-            totalEmissiveRadiance += uGlowColor * uGlowStrength * (core * 1.6 * gzWhite + halo * 0.035);
+            totalEmissiveRadiance += uGlowColor * uGlowStrength * core * 1.1 * gzWhite;
           }
         #endif`
       );
@@ -340,41 +310,39 @@ export function createCanMaterials(
       });
   applyCanSurfaceShader(bodyMat);
 
-  // Polished, machined aluminium: crisp reflections of the dark studio with thin bright rings (the ring map varies
-  // the polish along the profile). At roughness 0.38 with a strong anisotropic smear the softbox spread into one
-  // uniform white band, and the lid and base read as plastic.
+  // Satin aluminium, one even finish: its shape comes from the studio's lights and the dark between them. (Polished
+  // rings and a strong brushed grain used to be drawn over it: at the size a can has on screen they read as a CD and as
+  // white specks.)
   const aluminumMat = isLowPower
     ? new THREE.MeshStandardMaterial({
         color: SCENE_COLOR.lid,
         metalness: 1,
-        roughness: 0.4,
-        roughnessMap: getRingTexture(),
+        roughness: 0.34,
         envMapIntensity: 0.6,
       })
     : new THREE.MeshPhysicalMaterial({
         color: SCENE_COLOR.base,
         metalness: 1,
-        // × the ring map (0.45–1): about 0.19–0.42 across the rings. A touch of satin so the rim light and the
-        // overhead softbox give the neck and lid a soft sheen, not a white glare.
-        roughness: 0.42,
-        roughnessMap: getRingTexture(),
+        roughness: 0.32,
         anisotropy: 0.08,
         envMapIntensity: 0.85,
       });
   // the ends mirror their own sharper lightbox (studioEnv.createMetalEnvironment); the clones for the lid and base inherit it
   if (metalEnv) (aluminumMat as THREE.MeshStandardMaterial).envMap = metalEnv;
+  followStudio(aluminumMat);
   return { bodyMat, aluminumMat };
 }
 
 /** The lid's and base's own geometry carries baked occlusion in its vertex colours; the grain roughens the reflections. */
 function applyEndDetail(metal: THREE.MeshStandardMaterial) {
+  followStudio(metal); // (a cloned material does not carry the hook over)
   metal.vertexColors = true;
   metal.bumpMap = getGrainTexture();
-  metal.bumpScale = 0.45;
-  // spun metal: highlights stretch across the turning marks, the arc-shaped sheen of a real lid and dome
+  metal.bumpScale = 0.12;
+  // spun metal: highlights stretch a little across the turning marks
   const physical = metal as THREE.MeshPhysicalMaterial;
   if (physical.isMeshPhysicalMaterial) {
-    physical.anisotropy = 0.55;
+    physical.anisotropy = 0.25;
     physical.anisotropyRotation = 0;
   }
 }
@@ -388,17 +356,12 @@ export function getBaseMaterial(aluminum: THREE.Material): THREE.Material {
     // The base faces the dark studio floor: as a plain mirror it reflected nothing and read as a black hole, the can
     // an open tube. Satin aluminium, a fuller reflection and a faint fill of its own keep the dome and stand ring
     // reading as metal (the fill dims with the can's focus, see setCanFocus).
-    // Satin, as on the reference can: a smooth grey dome with one bright stand ring. At roughness 0.34 (0.17 to 0.29
-    // after the ring map) with the full grain bump, the dome mirrored the lightbox as busy, wavy streaks, like glass.
-    metal.roughness = 0.62;
+    metal.roughness = 0.4;
     metal.color.setHex(SCENE_COLOR.baseRim);
-    metal.envMapIntensity = 1.15;
+    metal.envMapIntensity = 1.2;
     metal.emissive.setHex(SCENE_COLOR.baseFill).multiplyScalar(0.07);
     applyEndDetail(metal);
-    metal.bumpScale = 0.15;
-    // a lighter spun-metal stretch than the lid: enough to pull the lightbox strips onto the stand ring (at 0 the base
-    // went flat dark grey), not enough to streak the dome
-    if ((metal as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) (metal as THREE.MeshPhysicalMaterial).anisotropy = 0.2;
+    metal.bumpMap = null; // smooth satin: the dome shows one soft reflection and the stand ring one bright line
     baseMaterials.set(aluminum, base);
   }
   return base;
@@ -417,7 +380,7 @@ export function getTopMaterial(aluminum: THREE.Material): THREE.Material {
     const metal = top as THREE.MeshStandardMaterial;
     metal.color.setHex(SCENE_COLOR.lidMetal);
     metal.roughness = 0.3;
-    metal.envMapIntensity = 0.78;
+    metal.envMapIntensity = 1.15;
     applyEndDetail(metal);
     topMaterials.set(aluminum, top);
   }
@@ -425,7 +388,7 @@ export function getTopMaterial(aluminum: THREE.Material): THREE.Material {
 }
 
 /** The label's default share of the studio reflection (see setCanFocus). */
-export const SATIN_GLOSS = 0.55;
+export const SATIN_GLOSS = 0.85;
 
 /** Dims the aluminium ends together with the label so out-of-focus cans go dark. */
 export function setCanFocus(can: THREE.Object3D, focus: number) {
@@ -442,25 +405,8 @@ export function setCanFocus(can: THREE.Object3D, focus: number) {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
     const material = mesh.material as THREE.MeshStandardMaterial;
-    const surface = material.userData.surface as CanSurfaceUniforms | undefined;
-    if (surface) {
-      surface.uFocus.value = focus;
-      // side cans lose their gloss with their light (bright streaks on a dark label read as glass tubes, not cans)
-      const lit = focus * focus;
-      material.envMapIntensity = (0.12 + 0.88 * lit) * gloss;
-      // only a whisper of edge separation on dark side cans, none on lit ones (at 0.45 the flavor-coloured fresnel
-      // read as a glow round every can in the ring and the line-up)
-      surface.uRimStrength.value = 0.1 * (1 - focus) + boost;
-      const physical = material as THREE.MeshPhysicalMaterial;
-      if (physical.isMeshPhysicalMaterial) {
-        // a satin can (gloss below 1), as on the reference: a thinner, softer varnish, so the
-        // studio rolls across it as a quiet sheen and the print keeps its contrast (a glossy coat laid a milky haze
-        // over the small text)
-        const satin = Math.min(1, (1 - gloss) / 0.45);
-        physical.clearcoat = (0.06 + 0.94 * lit) * (1 - 0.55 * satin); // never 0: avoids a shader recompile
-        // side cans' varnish goes soft, so the key strip reads as a gentle sheen, not a sharp white line
-        physical.clearcoatRoughness = 0.16 + 0.24 * (1 - focus) + 0.26 * satin;
-      }
+    if (material.userData.surface) {
+      setLabelFocus(material, focus, gloss, boost);
     } else if (material.color) {
       // machined aluminium: dim it with the label, relative to its authored colour and reflectance
       const base = (material.userData.base ??= {
@@ -478,6 +424,29 @@ export function setCanFocus(can: THREE.Object3D, focus: number) {
       material.roughness = base.roughness + 0.12 * (1 - focus);
     }
   });
+}
+
+/** How a label shell takes the light at a given focus: one rule for the hero can and for the cans in a pack. */
+export function setLabelFocus(material: THREE.MeshStandardMaterial, focus: number, gloss: number = SATIN_GLOSS, boost: number = 0) {
+  const surface = material.userData.surface as CanSurfaceUniforms | undefined;
+  if (!surface) return;
+  surface.uFocus.value = focus;
+  // side cans lose their gloss with their light (bright streaks on a dark label read as glass tubes, not cans)
+  const lit = focus * focus;
+  material.envMapIntensity = (0.35 + 0.65 * lit) * gloss;
+  // only a whisper of edge separation on dark side cans, none on lit ones (at 0.45 the flavor-coloured fresnel
+  // read as a glow round every can in the ring and the line-up)
+  surface.uRimStrength.value = 0.1 * (1 - focus) + boost;
+  const physical = material as THREE.MeshPhysicalMaterial;
+  if (physical.isMeshPhysicalMaterial) {
+    // a satin can (gloss below 1), as on the reference: a thinner, softer varnish, so the
+    // studio rolls across it as a quiet sheen and the print keeps its contrast (a glossy coat laid a milky haze
+    // over the small text)
+    const satin = Math.min(1, (1 - gloss) / 0.45);
+    physical.clearcoat = (0.3 + 0.7 * lit) * (1 - 0.55 * satin); // never 0: avoids a shader recompile
+    // side cans' varnish goes soft, so the key strip reads as a gentle sheen, not a sharp white line
+    physical.clearcoatRoughness = 0.14 + 0.1 * (1 - focus) + 0.26 * satin;
+  }
 }
 
 /** Scales the reflectance of the can's metal ends (the opening holds the lid in a dark, cold light). */
@@ -503,14 +472,14 @@ export function setCanAccent(can: THREE.Object3D, hex: string) {
  * gamma < 1 brightens darks; saturation > 1 deepens colour; rough < 1 is glossier.
  */
 export const CAN_FINISH: Record<string, { gamma: number; saturation: number; metal: number; rough: number }> = {
-  'blue-raspberry': { gamma: 0.95, saturation: 1.22, metal: 0.5, rough: 0.85 },
-  'mango-fuego': { gamma: 0.95, saturation: 1.08, metal: 0.55, rough: 0.8 },
-  watermelon: { gamma: 0.95, saturation: 1.08, metal: 0.5, rough: 0.85 },
-  'strawberry-kiwi': { gamma: 0.88, saturation: 1.12, metal: 0.5, rough: 0.85 },
-  peach: { gamma: 0.85, saturation: 1.28, metal: 0.5, rough: 0.85 },
-  'blackout-berry': { gamma: 0.9, saturation: 1.4, metal: 0.5, rough: 0.85 },
-  'falsa-frost': { gamma: 0.62, saturation: 1.45, metal: 0.45, rough: 0.8 },
-  'cold-coffee': { gamma: 0.9, saturation: 1.12, metal: 0.55, rough: 0.85 },
+  'blue-raspberry': { gamma: 0.95, saturation: 1.22, metal: 0.78, rough: 0.55 },
+  'mango-fuego': { gamma: 0.95, saturation: 1.08, metal: 0.83, rough: 0.55 },
+  watermelon: { gamma: 0.95, saturation: 1.08, metal: 0.78, rough: 0.55 },
+  'strawberry-kiwi': { gamma: 0.88, saturation: 1.12, metal: 0.78, rough: 0.55 },
+  peach: { gamma: 0.85, saturation: 1.28, metal: 0.78, rough: 0.55 },
+  'blackout-berry': { gamma: 0.9, saturation: 1.4, metal: 0.78, rough: 0.55 },
+  'falsa-frost': { gamma: 0.62, saturation: 1.45, metal: 0.73, rough: 0.55 },
+  'cold-coffee': { gamma: 0.9, saturation: 1.12, metal: 0.83, rough: 0.55 },
 };
 
 /** Applies a flavor's finish to a label material (a can's shell, or a pack's instanced shell). */

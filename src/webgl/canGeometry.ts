@@ -3,58 +3,79 @@ import * as THREE from 'three';
 /**
  * Grizzly 250 ml slim can, modelled from profile curves (no external model file).
  *
- * Label shell: radius 0.795, height 3.88, UV u = around (u 0.5 faces +Z), v = up (1 at the top),
- * the same layout the label textures were built for (see scripts/build-labels.mjs).
- * Ends: a tapered neck, double-seam chime, countersunk lid with a stay-on tab at the top,
- * and a domed base with a foot ring at the bottom. Total height ≈ 4.5 world units.
+ * Painted wall: one continuous surface from the heel to the neck. The label covers the straight part (radius 0.795,
+ * height 3.88, u around with 0.5 facing +Z, v up), the layout the label textures were built for. Above and below it v
+ * runs past 0 and 1, where the texture repeats its edge row, so the label's own colour carries on round the curves.
+ * Ends: the rolled rim, countersunk lid and stay-on tab at the top; the stand ring and recessed dome at the bottom.
  */
-import { CAN, END_STRETCH } from './canDimensions';
+import { CAN } from './canDimensions';
 export { CAN };
 
 const RADIAL_SEGMENTS = 128;
 const SHELL_HALF = CAN.shellHeight / 2;
 
+/** The painted neck: how far it rises above the label, and the radius it closes in to under the rim. */
+const NECK = { height: 0.165, radius: 0.722 };
+/** The painted heel: how far it drops below the label, and the radius where the bare stand ring begins. */
+const HEEL = { depth: 0.075, radius: 0.735 };
+
 /**
- * (radius, y) pairs relative to the shell edge, ordered so lathe normals face outward. Drawn at true size from the
- * reference can: each end is only ~2.5% of the can's height (a hair-thin rim, the body running almost straight up to
- * it), the rim's outer width ~94% of the body. Top: a short shoulder, the rolled double-seam rim, the chuck wall down
- * into the countersink groove, then the lid panel with one raised expansion bead. The panel stays at LID_Y (the tab
- * rests on it).
+ * The bare ends, as (radius, y) pairs relative to the label's edge, ordered so lathe normals face outward.
+ * Top: out from under the neck into the rolled double-seam rim, over it and down the chuck wall into the countersink
+ * groove, then the lid panel with one raised expansion bead.
  */
 const TOP_PROFILE: Array<[number, number]> = [
-  // short shoulder into the rim
-  [0.795, 0.0], [0.793, 0.012], [0.788, 0.026], [0.778, 0.04], [0.766, 0.052], [0.757, 0.062],
-  // the rolled rim, its outer face just proud of the shoulder
-  [0.754, 0.07], [0.755, 0.078], [0.751, 0.086], [0.743, 0.092], [0.733, 0.094], [0.723, 0.091], [0.716, 0.084],
-  // chuck wall down into the countersink groove
-  [0.71, 0.074], [0.705, 0.064], [0.7, 0.054], [0.692, 0.047], [0.682, 0.045], [0.674, 0.048], [0.668, 0.054],
-  // lid panel with its expansion bead, very slightly domed toward the centre
-  [0.658, 0.058], [0.62, 0.059], [0.55, 0.06], [0.52, 0.062], [0.505, 0.066], [0.49, 0.062], [0.46, 0.06],
-  [0.3, 0.061], [0.15, 0.063], [0.0, 0.064],
+  [0.722, 0.165], [0.725, 0.175], [0.735, 0.182], [0.748, 0.188], [0.755, 0.198],
+  [0.756, 0.212], [0.755, 0.226], [0.75, 0.238], [0.741, 0.246], [0.731, 0.248], [0.721, 0.244], [0.714, 0.235],
+  [0.709, 0.22], [0.704, 0.203], [0.699, 0.188], [0.691, 0.178], [0.682, 0.175], [0.674, 0.178], [0.667, 0.185],
+  [0.657, 0.19], [0.62, 0.192], [0.55, 0.193], [0.52, 0.196], [0.505, 0.201], [0.49, 0.196], [0.46, 0.193],
+  [0.3, 0.194], [0.15, 0.196], [0.0, 0.197],
 ];
-/**
- * Bottom, centre outward: the domed base (recessed up into the can), the reinforcing dome wall, a narrow rounded
- * stand ring the can rests on, then a short heel sweeping out and up to the body.
- */
+/** Bottom, centre outward: the dome pushed up into the can, its wall, the rounded ring the can stands on, the heel. */
 const BOTTOM_PROFILE: Array<[number, number]> = [
-  [0.0, -0.03], [0.16, -0.033], [0.3, -0.04], [0.4, -0.048], [0.46, -0.056],
-  [0.5, -0.066], [0.52, -0.078], [0.53, -0.09], [0.54, -0.1],
-  [0.552, -0.106], [0.568, -0.109], [0.585, -0.108], [0.6, -0.104],
-  [0.612, -0.098], [0.63, -0.088], [0.66, -0.074], [0.7, -0.058], [0.74, -0.04], [0.77, -0.024], [0.787, -0.01],
-  [0.795, 0.0],
+  [0.0, 0.05], [0.15, 0.044], [0.28, 0.027], [0.38, 0.0], [0.45, -0.034], [0.495, -0.07], [0.52, -0.102],
+  [0.535, -0.13], [0.55, -0.15], [0.567, -0.162], [0.585, -0.166], [0.602, -0.163], [0.617, -0.154],
+  [0.634, -0.141], [0.66, -0.122], [0.695, -0.099], [0.735, -0.075],
 ];
 
 /** A soft dark pocket at (r0, y0) in the authored profile: 1 at its centre, 0 beyond `width`. */
 const pocket = (r: number, y: number, r0: number, y0: number, width: number) =>
   Math.exp(-(((r - r0) ** 2 + (y - y0) ** 2) / (width * width)));
 
-/** Baked ambient occlusion for the lid: dark in the countersink groove and under the rolled rim, and at the seam. */
-const topOcclusion = (r: number, y: number) =>
-  1 - 0.5 * pocket(r, y, 0.682, 0.046, 0.022) - 0.3 * pocket(r, y, 0.745, 0.068, 0.014) - 0.38 * Math.max(0, 1 - y / 0.014);
+/** Baked ambient occlusion for the lid: dark in the countersink groove and where the rim meets the neck. */
+const topOcclusion = (r: number, y: number) => 1 - 0.55 * pocket(r, y, 0.682, 0.176, 0.022) - 0.5 * pocket(r, y, 0.724, 0.17, 0.012);
 
-/** The same for the base: the crease between dome and stand ring, a slightly dim dome, and the seam. */
-const bottomOcclusion = (r: number, y: number) =>
-  1 - 0.5 * pocket(r, y, 0.538, -0.096, 0.022) - 0.12 * Math.max(0, 1 - r / 0.45) - 0.38 * Math.max(0, 1 + y / 0.014);
+/** The same for the base: the crease between dome and stand ring, and a dome that darkens as it recedes. */
+const bottomOcclusion = (r: number, y: number) => 1 - 0.45 * pocket(r, y, 0.535, -0.12, 0.03) - 0.35 * Math.max(0, 1 - r / 0.5);
+
+/** The painted wall, heel to neck, with the label's UVs (see the note at the top). */
+function createWallGeometry(): THREE.LatheGeometry {
+  const points: THREE.Vector2[] = [];
+  const heelSteps = 10;
+  for (let i = 0; i <= heelSteps; i += 1) {
+    // a quadratic curve from the stand ring out to the wall, arriving vertical
+    const t = i / heelSteps;
+    const s = 1 - t;
+    points.push(
+      new THREE.Vector2(
+        s * s * HEEL.radius + (2 * s * t + t * t) * CAN.radius,
+        -SHELL_HALF - (s * s * HEEL.depth + 2 * s * t * HEEL.depth * 0.6)
+      )
+    );
+  }
+  // (two rows close to each end of the straight wall keep its shading flat right up to the curves)
+  for (const v of [0.01, 0.99, 1]) points.push(new THREE.Vector2(CAN.radius, (v - 0.5) * CAN.shellHeight));
+  const neckSteps = 18;
+  for (let i = 1; i <= neckSteps; i += 1) {
+    const t = i / neckSteps;
+    points.push(new THREE.Vector2(CAN.radius - (CAN.radius - NECK.radius) * (0.5 - 0.5 * Math.cos(Math.PI * t)), SHELL_HALF + NECK.height * t));
+  }
+  // phiStart = -π puts u = 0.5 at +Z, facing the camera at rotation 0
+  const geometry = new THREE.LatheGeometry(points, RADIAL_SEGMENTS, -Math.PI, Math.PI * 2);
+  const { position, uv } = geometry.attributes;
+  for (let k = 0; k < position.count; k += 1) uv.setY(k, position.getY(k) / CAN.shellHeight + 0.5);
+  return geometry;
+}
 
 /**
  * Lathes a profile into a surface of revolution, with baked occlusion in the vertex colours. Real can ends are
@@ -63,11 +84,9 @@ const bottomOcclusion = (r: number, y: number) =>
 function latheFromProfile(
   profile: Array<[number, number]>,
   offsetY: number,
-  stretch: number,
   occlusion: (r: number, y: number) => number
 ): THREE.LatheGeometry {
-  // (END_STRETCH is 1 at true size; it stays a knob for the profile heights)
-  const curve = new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y * stretch + offsetY)));
+  const curve = new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y + offsetY)));
   // the control points are dense where the profile turns sharply, so a few samples between each keep it crisp
   const points = curve.getPoints(profile.length * 3);
   const geometry = new THREE.LatheGeometry(points, RADIAL_SEGMENTS);
@@ -75,7 +94,7 @@ function latheFromProfile(
   const colours = new Float32Array(geometry.attributes.position.count * 3);
   for (let k = 0; k < geometry.attributes.position.count; k += 1) {
     const point = points[k % points.length];
-    const ao = Math.max(0.3, occlusion(point.x, (point.y - offsetY) / stretch));
+    const ao = Math.max(0.3, occlusion(point.x, point.y - offsetY));
     colours.set([ao, ao, ao], k * 3);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
@@ -127,12 +146,10 @@ let cachedParts: CanGeometryParts | null = null;
 /** One geometry set shared by every can instance. Disposed with disposeCanGeometry(). */
 export function getCanGeometry(): CanGeometryParts {
   if (cachedParts) return cachedParts;
-  // thetaStart = -π puts u = 0.5 at +Z, facing the camera at rotation 0.
-  const shell = new THREE.CylinderGeometry(CAN.radius, CAN.radius, CAN.shellHeight, RADIAL_SEGMENTS, 1, true, -Math.PI, Math.PI * 2);
   cachedParts = {
-    shell,
-    top: latheFromProfile(TOP_PROFILE, SHELL_HALF, END_STRETCH.top, topOcclusion),
-    bottom: latheFromProfile(BOTTOM_PROFILE, -SHELL_HALF, END_STRETCH.bottom, bottomOcclusion),
+    shell: createWallGeometry(),
+    top: latheFromProfile(TOP_PROFILE, SHELL_HALF, topOcclusion),
+    bottom: latheFromProfile(BOTTOM_PROFILE, -SHELL_HALF, bottomOcclusion),
     tab: createTabGeometry(),
     opening: createOpeningGeometry(),
   };
@@ -146,6 +163,6 @@ export function disposeCanGeometry() {
 }
 
 /** World Y of the lid panel (where the tab sits) relative to the can origin. */
-export const LID_Y = SHELL_HALF + 0.062 * END_STRETCH.top;
+export const LID_Y = SHELL_HALF + 0.195;
 /** Rivet position on the lid panel: the tab pivots about this point. */
 export const TAB_PIVOT = new THREE.Vector3(0, LID_Y + 0.012, 0.02);

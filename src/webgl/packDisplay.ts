@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CAN, TAB_PIVOT, getCanGeometry } from './canGeometry';
-import { createCanMaterials, createPlaceholderLabel, getBaseMaterial, getTopMaterial, setMaterialFinish } from './canModel';
+import { type CanSurfaceUniforms, createCanMaterials, createPlaceholderLabel, getBaseMaterial, getTopMaterial, setLabelFocus, setMaterialFinish } from './canModel';
+import { followStudio, studioTurn } from './liveLight';
 import { FLAVORS } from '../data/flavors';
 import type { LabelMaps } from './labelTextures';
 
@@ -15,6 +16,8 @@ import type { LabelMaps } from './labelTextures';
  *
  * Trigger: the chosen pack option (ProductDetailPage → SceneManager.setProductPack). Changing pack plays the current
  * pack out (reversed, faster) and the new one in. State-driven, not scroll-driven; drag turns it like the can.
+ * The cans fall under gravity, bounce, rock and knock the pack as they land, and the studio's lamps swing past while
+ * they do (lightTurn), so the reflections run across real metal in motion.
  * WebGL: the cans are four instanced meshes sharing the can geometry (one draw call per part for up to 24 cans);
  * tray, clip, film and contact shadow are procedural (geometry and canvas prints built once per pack size, on first
  * use). Instance matrices are only rewritten while the pack is assembling. Reduced motion: packs switch instantly.
@@ -28,7 +31,7 @@ import type { LabelMaps } from './labelTextures';
 const PITCH = CAN.radius * 2 * 1.004; // can-to-can spacing in a pack
 const CAN_FOOT = CAN.shellHeight / 2 + CAN.bottomHeight; // shell centre above the floor the can stands on
 const CAN_HEIGHT = CAN_FOOT + CAN.shellHeight / 2 + CAN.topHeight;
-const NECK_Y = CAN.shellHeight / 2 + 0.2; // where the clip grips, under the chime (see TOP_PROFILE)
+const NECK_Y = CAN.shellHeight / 2 + 0.12; // where the clip grips, under the chime (see TOP_PROFILE)
 const TRAY_FLOOR = 0.06;
 const TRAY_WALL = 1.05; // about a quarter of the can, like a real shrink tray
 const BOARD = 0.035; // corrugated board thickness
@@ -36,6 +39,9 @@ const MAX_CANS = 24;
 /** Three-quarter view from a little above, so the lids, the long side and one bullseye end all read at once. */
 const BASE_YAW = -0.5;
 const BASE_PITCH = 0.42;
+/** Assembly progress from which the pack closes, and back to which it opens to change flavor (the tray stays standing). */
+const CLOSE_FROM = 0.72;
+const REFILL_FROM = 0.2;
 
 type PackKind = 'clip' | 'tray';
 interface PackParts {
@@ -67,16 +73,41 @@ const hash = (n: number) => {
   return s - Math.floor(s);
 };
 
-/** Ease-out with one small bounce: a can landing in the tray. */
-function landing(t: number) {
-  const n1 = 7.5625;
-  const d1 = 2.75;
-  if (t < 1 / d1) return n1 * t * t;
-  if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75;
-  if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;
-  return n1 * (t -= 2.625 / d1) * t + 0.984375;
+const CAN_FALL = 0.32; // seconds a can is in the air
+const CAN_DROP = 5.5; // world units it falls
+const CAN_SETTLE = 0.75; // seconds from release until it stands still
+
+/**
+ * Height above the rest position, `t` seconds after release from `height`: free fall for `fall` seconds, then bounces
+ * that each keep `bounce` of the speed. Real gravity is what gives a can its weight; an eased curve floats.
+ */
+function dropHeight(t: number, height: number, fall: number, bounce: number) {
+  if (t <= 0) return height;
+  if (t < fall) return height * (1 - (t / fall) ** 2);
+  const gravity = (2 * height) / fall ** 2;
+  let speed = gravity * fall;
+  let time = t - fall;
+  for (let k = 0; k < 3; k += 1) {
+    speed *= bounce;
+    const flight = (2 * speed) / gravity;
+    if (time < flight) return speed * time - 0.5 * gravity * time * time;
+    time -= flight;
+  }
+  return 0;
 }
 
+/** Lean of a can (1 = as released): it straightens as it falls, then rocks on its base and comes to rest. */
+function dropLean(t: number) {
+  if (t < CAN_FALL) return 1 - 0.65 * (Math.max(0, t) / CAN_FALL) ** 2;
+  const time = t - CAN_FALL;
+  return 0.35 * Math.exp(-9 * time) * Math.cos(20 * time);
+}
+
+/** The knock a landing can gives everything already standing: a quick dip that rings out. */
+function landingKnock(t: number) {
+  const time = t - CAN_FALL;
+  return time <= 0 || time > 0.5 ? 0 : -Math.exp(-11 * time) * Math.sin(26 * time);
+}
 export class PackDisplay {
   readonly group = new THREE.Group();
   /** 1 while the single hero can should show, 0 while a pack stands in its place. */
@@ -104,12 +135,17 @@ export class PackDisplay {
   // mix mode: each slot's wanted flavor, the flavor its can shows now, and that can's drop (0 out .. 1 in)
   private mixMode = false;
   private mixMoving = false;
+  private refilling = false;
   private readonly slotShown = new Int8Array(MAX_CANS).fill(-1);
   private readonly slotT = new Float32Array(MAX_CANS);
   private wrapT = 0;
+  /** Mix mode, nothing picked yet: the empty clip hangs in the light where the cans will stand (1), and is drawn up and away as the first one falls (0). */
+  private idle = 0;
   private appliedProgress = -1;
   private current: PackParts | null = null;
   private printKey = '';
+  /** The dip of the whole pack from the latest landings, in pack units (see landingKnock). */
+  private knock = 0;
   private accent = '#ffffff';
   private flavorName = '';
   private fontsReady = false;
@@ -187,8 +223,36 @@ export class PackDisplay {
     }
   }
 
-  /** Product page: the flavor every can wears, and the flavor colour and name printed on the tray and clip. */
+  /**
+   * How far the studio's lamps swing past the pack while it assembles (radians, see liveLight.ts): out one way as the
+   * first cans land, back across as the pack closes, still again once it stands.
+   */
+  get lightTurn() {
+    return this.mixMode || !this.current ? 0 : 1.1 * Math.sin(2 * Math.PI * this.progress) * Math.sin(Math.PI * this.progress);
+  }
+
+  /** 0..1 while the pack closes: a lamp passes over the finished pack. */
+  get closing() {
+    return this.mixMode || !this.current ? 0 : clamp01((this.progress - CLOSE_FROM) / (1 - CLOSE_FROM));
+  }
+
+  /** Builds the packs ahead of the first pick, so choosing one never stalls the frame it starts in. */
+  prepare(flavor: number) {
+    this.shellFor(flavor);
+    [6, 12, 24].forEach((count) => this.partsFor(count));
+  }
+
+  /**
+   * Product page: the flavor every can wears, and the flavor colour and name printed on the tray and clip. A pack that
+   * is already standing opens, its cans lift out, and the new flavor drops in (see update).
+   */
   setProductFlavor(flavor: number, accent: string, flavorName: string) {
+    if (flavor !== this.productFlavor && this.current && !this.mixMode && this.progress > REFILL_FROM) {
+      this.refilling = true;
+      return;
+    }
+    this.refilling = false;
+    if (flavor !== this.productFlavor) this.appliedProgress = -1;
     this.productFlavor = flavor;
     this.accent = accent;
     this.flavorName = flavorName;
@@ -202,6 +266,8 @@ export class PackDisplay {
       const maps = this.flavorMaps[flavor];
       const material = createCanMaterials(maps?.albedo ?? this.placeholder, maps?.surface ?? null, this.isLowPower, this.isLowPower ? null : maps?.normal ?? null, this.metalEnv).bodyMat;
       setMaterialFinish(material, FLAVORS[flavor].id);
+      setLabelFocus(material as THREE.MeshStandardMaterial, 1); // lit and varnished exactly like the hero can
+      (material.userData.surface as CanSurfaceUniforms).uStudioLift.value = 2 * Math.sin(BASE_PITCH);
       shell = new THREE.InstancedMesh(getCanGeometry().shell, material, MAX_CANS);
       shell.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       shell.frustumCulled = false;
@@ -275,20 +341,25 @@ export class PackDisplay {
       }
       let full = true;
       let settled = true;
+      let empty = true;
       for (let k = 0; k < size; k += 1) {
         const target = k < slots.length ? slots[k] : -1;
         if (target < 0) full = false;
+        else empty = false;
         const before = this.slotT[k];
         if (this.slotShown[k] !== target) {
           // a different flavor (or none): the can lifts out first
           this.slotT[k] = rm ? 0 : Math.max(0, before - delta * 5);
           if (this.slotT[k] === 0) this.slotShown[k] = target;
         } else if (target >= 0) {
-          this.slotT[k] = rm ? 1 : Math.min(1, before + delta * 2.4);
+          this.slotT[k] = rm ? 1 : Math.min(1, before + delta / CAN_SETTLE);
         }
         if (this.slotT[k] !== before) moving = true;
         if (target >= 0 && this.slotT[k] < 1) settled = false;
       }
+      const idleBefore = this.idle;
+      this.idle = rm ? (empty ? 1 : 0) : empty ? Math.min(1, this.idle + delta * 1.6) : Math.max(0, this.idle - delta * 3.4);
+      if (this.idle !== idleBefore) moving = true;
       const wrapBefore = this.wrapT;
       this.wrapT = full && settled ? (rm ? 1 : Math.min(1, this.wrapT + delta * 1.2)) : rm ? 0 : Math.max(0, this.wrapT - delta * 5);
       if (this.wrapT !== wrapBefore) moving = true;
@@ -308,6 +379,7 @@ export class PackDisplay {
     const isTray = kind === 'tray';
     const floor = isTray ? TRAY_FLOOR : 0;
     this.beginCans();
+    this.knock = 0;
     for (let k = 0; k < total; k += 1) {
       const c = this.slotT[k];
       const flavor = this.slotShown[k];
@@ -318,11 +390,7 @@ export class PackDisplay {
       const row = Math.floor(k / cols);
       const col = k % cols;
       const jitter = hash(k + total * 7) - 0.5;
-      this.euler.set((1 - c) * 0.25 * jitter, -0.35 + 0.55 + jitter * 0.6, (1 - c) * 0.35 * jitter, 'XYZ');
-      this.quaternion.setFromEuler(this.euler);
-      this.position.set((col - (cols - 1) / 2) * PITCH, floor + CAN_FOOT + (1 - landing(c)) * 4.5, (row - (rows - 1) / 2) * PITCH);
-      this.scale.setScalar(1);
-      this.matrix.compose(this.position, this.quaternion, this.scale);
+      this.dropCan(c * CAN_SETTLE, jitter, (col - (cols - 1) / 2) * PITCH, floor + CAN_FOOT, (row - (rows - 1) / 2) * PITCH);
       this.writeCan(k, flavor, this.matrix);
     }
     this.endCans(total);
@@ -345,6 +413,8 @@ export class PackDisplay {
       }
     } else if (this.shown === 1) {
       this.heroPresence = reducedMotion ? 1 : Math.min(1, this.heroPresence + delta * 2.4);
+    } else if (this.current && this.refilling) {
+      this.progress = reducedMotion ? REFILL_FROM : Math.max(REFILL_FROM, this.progress - delta * 2.2);
     } else if (this.current) {
       this.progress = reducedMotion ? 1 : Math.min(1, this.progress + delta / this.current.duration);
     }
@@ -364,7 +434,7 @@ export class PackDisplay {
     this.group.quaternion.setFromEuler(this.euler);
     this.group.scale.setScalar(scale);
     this.offset.set(0, parts.height / 2, 0).applyQuaternion(this.group.quaternion).multiplyScalar(scale);
-    this.group.position.set(x - this.offset.x, y - this.offset.y, z - this.offset.z);
+    this.group.position.set(x - this.offset.x, y - this.offset.y + this.knock * scale, z - this.offset.z);
   }
 
   /** Back to the single can at once (leaving the product page). */
@@ -374,6 +444,8 @@ export class PackDisplay {
     this.slotShown.fill(-1);
     this.slotT.fill(0);
     this.wrapT = 0;
+    this.knock = 0;
+    this.refilling = false;
     this.shown = 1;
     this.heroPresence = 1;
     this.progress = 0;
@@ -394,17 +466,22 @@ export class PackDisplay {
       this.setCanCount(0);
       return;
     }
+    const parts = this.partsFor(count);
+    this.current = parts;
+    parts.root.visible = true;
+    this.setCanCount(parts.cols * parts.rows);
+    this.printKey = '';
+    this.refreshPrints();
+  }
+
+  private partsFor(count: number) {
     let parts = this.parts.get(count);
     if (!parts) {
       parts = this.build(count);
       this.parts.set(count, parts);
       this.group.add(parts.root);
     }
-    this.current = parts;
-    parts.root.visible = true;
-    this.setCanCount(parts.cols * parts.rows);
-    this.printKey = '';
-    this.refreshPrints();
+    return parts;
   }
 
   private setCanCount(count: number) {
@@ -424,41 +501,53 @@ export class PackDisplay {
     const isTray = kind === 'tray';
     const floor = isTray ? TRAY_FLOOR : 0;
     // cans drop back row first, left to right, so the front row lands last and in front
-    const dropStart = isTray ? 0.24 : 0.02;
-    const dropSpan = isTray ? 0.44 : 0.48;
+    const dropStart = isTray ? 0.2 : 0.02;
+    const dropSpan = isTray ? 0.36 : 0.36;
     this.beginCans();
+    this.knock = 0;
     for (let k = 0; k < total; k += 1) {
       const row = Math.floor(k / cols);
       const col = k % cols;
       const start = dropStart + (total > 1 ? (dropSpan * k) / (total - 1) : 0);
-      const c = clamp01((t - start) / 0.2);
-      const x = (col - (cols - 1) / 2) * PITCH;
-      const z = (row - (rows - 1) / 2) * PITCH;
+      const seconds = (t - start) * parts.duration;
       const jitter = hash(k + total * 7) - 0.5;
-      // front faces toward the viewer, each can a little off square like a real pack
-      this.euler.set((1 - c) * 0.25 * jitter, -0.35 + 0.55 + jitter * 0.6, (1 - c) * 0.35 * jitter, 'XYZ');
-      this.quaternion.setFromEuler(this.euler);
-      this.position.set(x, floor + CAN_FOOT + (1 - landing(c)) * 5.5, z);
-      this.scale.setScalar(1);
-      this.matrix.compose(this.position, this.quaternion, this.scale);
-      this.writeCan(k, c > 0 ? this.productFlavor : -1, this.matrix);
+      this.dropCan(seconds, jitter, (col - (cols - 1) / 2) * PITCH, floor + CAN_FOOT, (row - (rows - 1) / 2) * PITCH);
+      this.writeCan(k, seconds > 0 ? this.productFlavor : -1, this.matrix);
     }
     this.endCans(total);
-    this.layoutPack(parts, t, clamp01((t - 0.6) / 0.4));
+    this.layoutPack(parts, t, clamp01((t - CLOSE_FROM) / (1 - CLOSE_FROM)));
   }
 
   /**
-   * Tray, film, clip and shadow. `t` is the tray's own timeline (slide in by 0.12, walls up by 0.24); `close` runs
+   * One can, `seconds` after its release, over (x, floor, z), written to `this.matrix`. It turns its front to the viewer
+   * as it falls, so the lamps run across it, lands with its weight, rocks and stands; the landing knocks the pack.
+   */
+  private dropCan(seconds: number, jitter: number, x: number, floor: number, z: number) {
+    const lean = seconds >= CAN_SETTLE ? 0 : dropLean(seconds) * jitter;
+    const unwound = 1 - easeOut(clamp01(seconds / (CAN_FALL * 1.5)));
+    // front faces toward the viewer, each can a little off square like a real pack
+    this.euler.set(lean * 0.4, 0.2 + jitter * 0.6 + unwound * (jitter < 0 ? -1.6 : 1.6), lean * 0.5, 'XYZ');
+    this.quaternion.setFromEuler(this.euler);
+    const onEdge = Math.abs(lean) * 0.5 * CAN.radius; // a leaning can stands on its edge, not in the board
+    const height = seconds >= CAN_SETTLE ? 0 : dropHeight(seconds, CAN_DROP, CAN_FALL, 0.24);
+    this.position.set(x, floor + height + onEdge, z);
+    this.scale.setScalar(1);
+    this.matrix.compose(this.position, this.quaternion, this.scale);
+    this.knock += landingKnock(seconds) * 0.05;
+  }
+
+  /**
+   * Tray, film, clip and shadow. `t` is the tray's own timeline (slide in by 0.1, walls up by 0.2); `close` runs
    * the closing: the clip presses down, the film drops over and shrinks tight.
    */
   private layoutPack(parts: PackParts, t: number, close: number) {
     const isTray = parts.kind === 'tray';
     if (parts.tray) {
       // the blank slides in on the line, then the walls fold up
-      const slide = easeOut(clamp01(t / 0.12));
+      const slide = easeOut(clamp01(t / 0.1));
       parts.tray.blank.position.x = (1 - slide) * -14;
       parts.tray.blank.visible = t > 0;
-      const fold = smooth(clamp01((t - 0.1) / 0.14));
+      const fold = smooth(clamp01((t - 0.09) / 0.11));
       const flat = (1 - fold) * (Math.PI / 2);
       const [front, back, right, left] = parts.tray.walls;
       front.rotation.x = flat;
@@ -477,10 +566,11 @@ export class PackDisplay {
     }
     if (parts.clip) {
       // the clip is pressed down onto the lids once the six are standing
-      const p = clamp01(close / 0.8);
-      parts.clip.visible = p > 0;
-      const settle = p < 1 ? 1 - easeOut(p) : 0;
-      parts.clip.position.y = NECK_Y + CAN_FOOT + settle * 2.4;
+      const waiting = this.mixMode && close === 0;
+      parts.clip.visible = close > 0 || (waiting && this.idle > 0);
+      const seconds = close * (1 - CLOSE_FROM) * parts.duration;
+      parts.clip.position.y = NECK_Y + CAN_FOOT + (waiting ? (1 - smooth(this.idle)) * 4.5 - CAN_HEIGHT * 0.62 : dropHeight(seconds, 2.6, 0.26, 0.14));
+      this.knock += landingKnock(seconds + CAN_FALL - 0.26) * 0.09;
     }
     const shadowMaterial = parts.shadow.material as THREE.MeshBasicMaterial;
     shadowMaterial.opacity = 0.62 * smooth(clamp01(isTray ? t / 0.2 : this.mixMode ? 1 : t / 0.5));
@@ -502,7 +592,7 @@ export class PackDisplay {
       cols,
       rows,
       kind,
-      duration: count >= 24 ? 2.3 : count >= 12 ? 1.9 : 1.35,
+      duration: count >= 24 ? 3.3 : count >= 12 ? 2.7 : 2.1,
       root,
       shadow: null as unknown as THREE.Mesh,
       height: CAN_HEIGHT + (kind === 'tray' ? TRAY_FLOOR + 0.04 : 0),
@@ -518,10 +608,11 @@ export class PackDisplay {
       const shortPrint = createPrintTexture(2 * trayZ, TRAY_WALL);
       const board = new THREE.MeshStandardMaterial({ color: 0x0d0d0f, roughness: 0.82, metalness: 0 });
       const kraft = new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.95, metalness: 0 });
-      const longMat = new THREE.MeshStandardMaterial({ map: longPrint.texture, roughness: 0.62, metalness: 0 });
-      const shortMat = new THREE.MeshStandardMaterial({ map: shortPrint.texture, roughness: 0.62, metalness: 0 });
+      const longMat = new THREE.MeshStandardMaterial({ map: longPrint.texture, roughness: 0.46, metalness: 0 });
+      const shortMat = new THREE.MeshStandardMaterial({ map: shortPrint.texture, roughness: 0.46, metalness: 0 });
       longPrint.texture.userData.print = { canvas: longPrint.canvas, side: 'long', count };
       shortPrint.texture.userData.print = { canvas: shortPrint.canvas, side: 'short', count };
+      [board, kraft, longMat, shortMat].forEach(followStudio);
       disposables.push(longPrint.texture, shortPrint.texture, board, kraft, longMat, shortMat);
 
       const blank = new THREE.Group();
@@ -569,6 +660,7 @@ export class PackDisplay {
       clipPrint.texture.offset.set(0.5, 0.5);
       const printMat = new THREE.MeshStandardMaterial({ map: clipPrint.texture, roughness: 0.55, metalness: 0 });
       const edgeMat = new THREE.MeshStandardMaterial({ color: 0x6f5639, roughness: 0.95, metalness: 0 });
+      [printMat, edgeMat].forEach(followStudio);
       disposables.push(clip.geometry, clipPrint.texture, printMat, edgeMat);
       const mesh = new THREE.Mesh(clip.geometry, [printMat, edgeMat]);
       root.add(mesh);
@@ -698,9 +790,6 @@ function drawPrint(print: PrintInfo, accent: string, flavorName: string) {
     ctx.fillStyle = '#f4f4f2';
     ctx.font = `italic 900 ${Math.round(band * 0.78)}px ${display}`;
     spaced('GRIZZLY', w * 0.06, h - band * 1.1, band * 0.16, 'left');
-    ctx.fillStyle = accent;
-    ctx.font = `italic 700 ${Math.round(band * 0.62)}px ${display}`;
-    spaced(flavorName.toUpperCase(), w / 2, h - band * 1.1, band * 0.12, 'center');
     ctx.fillStyle = 'rgba(244,244,242,0.75)';
     ctx.font = `500 ${Math.round(band * 0.52)}px ${mono}`;
     spaced(packLine, w * 0.94, h - band * 1.1, band * 0.08, 'right');
@@ -785,7 +874,7 @@ function createClipGeometry(cols: number, rows: number) {
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       const hole = new THREE.Path();
-      hole.absellipse((col - (cols - 1) / 2) * PITCH, (row - (rows - 1) / 2) * PITCH, 0.64, 0.64, 0, Math.PI * 2, true, 0);
+      hole.absellipse((col - (cols - 1) / 2) * PITCH, (row - (rows - 1) / 2) * PITCH, 0.735, 0.735, 0, Math.PI * 2, true, 0);
       shape.holes.push(hole);
     }
   }
@@ -946,8 +1035,8 @@ function createFilmMaterial(wrinkles: THREE.Texture, opacity: { value: number },
     metalness: 0,
     roughness: 0.14,
     normalMap: wrinkles,
-    normalScale: new THREE.Vector2(0.6, 0.6),
-    envMapIntensity: 1.7,
+    normalScale: new THREE.Vector2(0.26, 0.26), // taut film: at 0.6 its creases read as torn plastic
+    envMapIntensity: 1.2,
     transparent: true,
     depthWrite: false,
   };
@@ -955,11 +1044,12 @@ function createFilmMaterial(wrinkles: THREE.Texture, opacity: { value: number },
   material.customProgramCacheKey = () => 'gz-shrink-film';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uFilm = opacity;
+    shader.uniforms.uFilmTurn = studioTurn;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aEdge;\nvarying float vEdge;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFilm;\nvarying float vEdge;')
+      .replace('#include <common>', '#include <common>\nuniform float uFilm;\nuniform float uFilmTurn;\nvarying float vEdge;')
       .replace(
         '#include <opaque_fragment>',
         `{
@@ -969,14 +1059,16 @@ function createFilmMaterial(wrinkles: THREE.Texture, opacity: { value: number },
           // the studio's softboxes mirrored in the film: a tall strip up left and a broad panel overhead. Through the
           // crinkle normals they break into the bright streaks that make shrink film read as film.
           vec3 gzRay = reflect(-gzView, normal);
-          float gzStrip = smoothstep(0.2, 0.02, abs(gzRay.x + 0.42)) * smoothstep(-0.25, 0.35, gzRay.y);
-          float gzPanel = smoothstep(0.5, 0.88, gzRay.y);
-          float gzKey = gzStrip + 0.32 * gzPanel;
+          // They turn with the lamps, like every reflection on the cans under the film.
+          gzRay.x = cos(uFilmTurn) * gzRay.x + sin(uFilmTurn) * gzRay.z;
+          float gzStrip = (1.0 - smoothstep(0.02, 0.24, abs(gzRay.x + 0.42))) * smoothstep(-0.25, 0.35, gzRay.y);
+          float gzPanel = smoothstep(0.45, 1.0, gzRay.y);
+          float gzKey = 0.7 * gzStrip + 0.1 * gzPanel;
           outgoingLight += vec3(0.95, 0.97, 1.0) * gzKey * 0.85;
           float gzSpec = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
           // milky where the film is seen edge-on and along the rolled lip of each opening
           outgoingLight += vec3(0.62, 0.64, 0.68) * (0.05 + 0.1 * gzFresnel + 0.16 * vEdge);
-          diffuseColor.a = clamp(0.07 + 0.6 * gzFresnel + 0.7 * smoothstep(0.08, 0.6, gzSpec) + 0.36 * vEdge, 0.0, 0.9) * uFilm;
+          diffuseColor.a = clamp(0.03 + 0.4 * gzFresnel + 0.55 * smoothstep(0.1, 0.8, gzSpec) + 0.2 * vEdge, 0.0, 0.8) * uFilm;
         }
         #include <opaque_fragment>`
       );

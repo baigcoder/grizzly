@@ -23,6 +23,7 @@ test('route cycles do not leak canvases, geometries or textures', async ({ page 
   await ready(page);
 
   const cycle = async () => {
+    await page.locator('#profile').evaluate((section) => section.scrollIntoView({ behavior: 'instant' })); // its copy shows once the section is reached
     await page.locator('#profile').getByRole('link', { name: /View product/ }).click();
     await expect(page).toHaveURL(/\/products\//);
     await page.waitForTimeout(1500);

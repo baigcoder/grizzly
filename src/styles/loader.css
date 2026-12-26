@@ -1,7 +1,7 @@
 /* ============================================================
    LOADER — as in the reference: a black screen, the brand mark in the
-   centre filling with white from the bottom as progress completes (a
-   soft gradient edge leads the fill), and a widely spaced percentage
+   centre filling with white from the bottom as progress completes ,
+   and a widely spaced percentage
    below it. Nothing else. Exit: the overlay fades and the cans rise.
    --loader-fill is 0..1 (set from React).
    ============================================================ */
@@ -13,6 +13,9 @@
   display: grid;
   place-items: center;
   background: var(--color-surface-base);
+  /* a hair under opaque: a fully opaque cover lets the browser skip drawing what is beneath it, and the chapters are
+     rehearsed there (see the end of this file) */
+  opacity: 0.999;
   transition: opacity var(--motion-slow) var(--ease-out);
 }
 
@@ -54,9 +57,6 @@
   inset: 0;
   /* the fill rises from the base; a little headroom so 0% is fully hidden and 100% fully shown */
   clip-path: inset(calc((1 - var(--loader-fill)) * 104% - 2%) -10% -10% -10%);
-  /* soft grey edge at the top of the fill, white below it */
-  -webkit-mask-image: linear-gradient(to top, #000 calc(var(--loader-fill) * 100% - 12%), rgb(0 0 0 / 0.35) calc(var(--loader-fill) * 100% + 2%));
-  mask-image: linear-gradient(to top, #000 calc(var(--loader-fill) * 100% - 12%), rgb(0 0 0 / 0.35) calc(var(--loader-fill) * 100% + 2%));
 }
 
 .loader__mark-fill .brand-mark__top,
@@ -83,18 +83,49 @@
   .loader.is-leaving .loader__stage { transform: none; }
 }
 
-/* The loader owns the screen: header, hero HUD and frame marks wait until it leaves. */
+/* The loader owns the screen: header and hero HUD wait until it leaves. */
 html[data-loading='true'] .site-header,
 html[data-loading='true'] .hero__hud,
-html[data-loading='true'] .hero-arrow,
-html[data-loading='true'] .site-frame {
+html[data-loading='true'] .hero-arrow {
   opacity: 0;
   visibility: hidden;
 }
 
 .site-header,
 .hero__hud,
-.hero-arrow,
-.site-frame {
+.hero-arrow {
   transition: opacity var(--motion-slow) var(--ease-out);
+}
+
+/* Nothing under the loader is drawn until the scene has its GPU context (App.tsx, isSceneBuilt). */
+html[data-loading='true']:not([data-scene-built]) :is(#main, .site-footer) {
+  visibility: hidden !important;
+}
+
+/* The rehearsal (App.tsx, isRehearsing): the pinned chapters are drawn once under the loader, far too faint to see, so
+   the browser has already built what it needs to draw them when they arrive mid-scroll. */
+html[data-loading='true'][data-scene-built] .flavor-intro .section-copy,
+html[data-loading='true'][data-scene-built] .benefit .section-copy,
+html[data-loading='true'][data-scene-built] .benefit-rail,
+html[data-loading='true'][data-scene-built] .lineup__cta {
+  position: fixed;
+  opacity: 0.002 !important;
+  visibility: visible;
+  transition: none;
+}
+
+/* the header's dark fade too; the header itself stays hidden (and out of the tab order) */
+html[data-loading='true'][data-scene-built] .site-header {
+  opacity: 0.002;
+  transition: none;
+}
+
+html[data-loading='true'][data-scene-built] .site-header::before {
+  opacity: 1 !important;
+  visibility: visible;
+  transition: none;
+}
+
+html[data-loading='true'][data-scene-built] .lineup__cta {
+  bottom: 20vh;
 }

@@ -1,4 +1,11 @@
+import { getProductThumbUrl } from '../data/products';
 import { prefersReducedMotion } from '../hooks/useSmoothScroll';
+
+/** The can picture the page is already showing for a flavor, whichever file the browser took. */
+export function shownShot(slug: string) {
+  const shown = Array.from(document.querySelectorAll<HTMLImageElement>('.can-shot img')).find((image) => image.currentSrc.includes(`/thumbs/${slug}`));
+  return shown?.currentSrc ?? getProductThumbUrl({ slug });
+}
 
 /**
  * A small can arcs from one element to another (the Add button to the header bag, a flavor into a pack slot).

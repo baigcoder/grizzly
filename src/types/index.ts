@@ -75,14 +75,10 @@ export interface Scene3DData {
   floorY: number;
   /** 0..1 strength of the mirrored floor reflection. */
   reflect: number;
-  /** Stage: ridge-line mountains, moon glow, foreground mist, accent glow pool, stars (0..1). */
-  mountains: number;
-  moon: number;
-  mistFg: number;
+  /** Strength of the light behind the can. */
   glow: number;
-  stars: number;
-  /** 0 night stage, 1 full-bleed flavor colour field (the flavor chapters). */
+  /** The close-ups: the flavor's light alone, behind the can. */
   field: number;
-  /** 0 night stage, 1 neutral grey product studio (hero, finale). */
+  /** The wide shots: backlight, ridge line and wet floor. */
   studio: number;
 }
