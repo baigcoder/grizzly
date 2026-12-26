@@ -21,10 +21,15 @@ work stands, what is still wrong, and how to check your own changes.
 - **Can pictures and the About page.** The "lamp" strip laid over every can picture read as a grey line down the can:
   removed on every page. The About bear has its own side (above the title on phones), so it is never cut or under the
   title. Below 1024 px the header's Shop button is left out (it sat on the logo on tablets); Shop is in the menu.
-- **Phones open on a picture of the can.** The home page's HTML carries a photograph of the first can
-  (`openingHtml` in `staticPage.ts`, `src/opening.ts`); the live can takes its exact place when the scene is ready and
-  its neighbours rise. Upright phones only; a link to another flavor and every wider screen keep the black loader.
-  Remake it with `node scripts/build-opening.mjs` after the can, the lights or the hero pose change, and bump `ART_VERSION`.
+- **Phones open on the logo loader, then the hero (replaces the picture of the can).** The client saw no loader on a
+  phone and a lag as the hero appeared: the picture jumped onto the live can while the page mounted its controls. The
+  logo is now in the home page's HTML (`openingHtml` in `staticPage.ts`, `src/opening.ts`, `loader.css`), there with the
+  first paint. When the scene is ready it fills to the top while the header, controls and scroll engine mount behind it,
+  and it leaves only once frames are steady (`Preloader.tsx`). Labels that can wait load after the entrance
+  (`afterIntro` in `sceneManager.ts`). Simulated phone, processor slowed 4 times, old and new
+  builds run in turn: longest freeze of the reveal 0.1 s (was 0.3 to 0.6 s). Single dropped frames are not fewer there
+  (21 to 33, was 17 to 25: the centre can now rises too); at full processor speed there are none. The loader stays about 0.5 to 0.9 s after the scene is ready. Test: `tests/e2e/loader-phone.spec.ts`.
+  Unused since: `scripts/build-opening.mjs`, `src/data/openingBackdrop.json`, `public/brand/opening/can.webp`.
 - **Less to wait for on a phone.** It opens once the three visible cans have their labels (it waited for all eight), the
   reflections come from a 102 KB file (`scripts/build-studio.mjs`; remake it when the lights in `studioEnv.ts` change),
   and the scene's downloads start before React draws (`warmScene`).

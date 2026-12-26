@@ -243,6 +243,7 @@
   --z-notice: 15;
   --z-overlay: 20;
   --z-loader: 30;
+  --z-opening: 40; /* the loader painted from the HTML, over the app and its own loader */
 
   transition:
     --color-accent var(--motion-slow) var(--ease-out),

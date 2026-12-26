@@ -117,7 +117,8 @@ export class LabelTextures {
     if (pending) return pending;
     const slug = FLAVORS[index].id;
     const promise = this.loadLayout(layoutOf(slug))
-      .then(([surface, normal]) => {
+      .then(async ([surface, normal]) => {
+        await this.whenStill();
         if (this.disposed) {
           surface.dispose();
           normal?.dispose();

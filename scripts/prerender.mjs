@@ -85,7 +85,7 @@ function render(route) {
     `<meta name="twitter:image:alt" content="${escapeAttr(meta.title)}" />`,
     ...preloads,
     ...scenePreloads(route),
-    `<style>${seo.STATIC_CSS}${route.type === 'HOME' ? seo.OPENING_CSS : ''}</style>`,
+    `<style>${seo.STATIC_CSS}</style>`,
     `<noscript><style>${seo.NOSCRIPT_CSS}</style></noscript>`,
     meta.jsonLd.length ? `<script type="application/ld+json" data-seo="jsonld">${JSON.stringify({ '@context': 'https://schema.org', '@graph': meta.jsonLd })}</script>` : '',
   ].join('\n    ');

@@ -24,9 +24,55 @@
   pointer-events: none;
 }
 
-/* A phone opens on a picture of the can instead (opening.ts): the loader only holds the page still. */
-.loader.is-pictured { background: none; }
-.loader.is-pictured .loader__stage { display: none; }
+/* Phones: the same loader, painted from the page's HTML before any script has run (opening.ts), so the mark is there
+   with the first paint and nothing is swapped later. React's own copy then only holds the page still. */
+.loader.is-prepainted {
+  background: none;
+  opacity: 1;
+  transition: none;
+}
+.loader.is-prepainted .loader__stage { display: none; }
+
+.opening { display: none; }
+
+@media (max-width: 767.98px) and (orientation: portrait) {
+  .opening {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-opening);
+    display: grid;
+    place-items: center;
+    background: var(--color-surface-base);
+    opacity: 0.999; /* (see .loader) */
+    transition: opacity 600ms var(--ease-in-out);
+    will-change: opacity;
+  }
+
+  .opening .loader__mark-window { animation: opening-window 6s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+  .opening .loader__mark-fill { animation: opening-fill 6s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+
+  .opening.is-leaving {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .opening.is-leaving .loader__stage {
+    transform: translateY(calc(-1 * var(--space-md)));
+    opacity: 0;
+    transition-duration: 400ms;
+  }
+}
+
+/* the same two counter-moving transforms as .is-filling below */
+@keyframes opening-window {
+  from { transform: translateY(100%); }
+  to { transform: translateY(18%); }
+}
+
+@keyframes opening-fill {
+  from { transform: translateY(-120%); }
+  to { transform: translateY(-21.6%); }
+}
 
 .loader__stage {
   display: flex;
@@ -116,7 +162,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .loader__stage { transition: opacity var(--motion-fast) linear; }
-  .loader.is-leaving .loader__stage { transform: none; }
+  .loader.is-leaving .loader__stage,
+  .opening.is-leaving .loader__stage { transform: none; }
 }
 
 /* The loader owns the screen: header and hero HUD wait until it leaves. */

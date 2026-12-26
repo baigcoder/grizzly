@@ -9,9 +9,17 @@ interface PreloaderProps {
   onLeave?: () => void;
   /** Shortest time the loader stays, so the count reads as a moment rather than a flash. */
   minDurationMs: number;
-  /** The page opens on a picture of the can (opening.ts): no logo, no count, and it leaves the moment the scene is ready. */
-  pictured?: boolean;
+  /** Phones: the loader on screen is the one painted from the HTML (opening.ts); this one only runs its lifecycle. */
+  prepainted?: boolean;
+  /** Prepainted only: the scene is ready, so the mark fills to the top while the page settles underneath. */
+  onFill?: () => void;
 }
+
+/** Prepainted loader: time for the mark to finish filling (opening.ts), steady frames wanted before it leaves, and the longest wait for them. */
+const FILL_MS = 520;
+const STEADY_FRAMES = 8;
+const STEADY_FRAME_MS = 50;
+const SETTLE_LIMIT_MS = 2000;
 
 /**
  * As in the reference: a black screen, the brand mark in the centre filling with white from the bottom as
@@ -22,7 +30,7 @@ interface PreloaderProps {
  *   (no attribute) = boot, before this runs  →  loading  →  ready (scene is up, minimum time not yet met)
  *   →  exit (wordmark lifting away)  →  complete (unmounted).  Routes that never get a loader read "none".
  */
-export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, minDurationMs, pictured = false }) => {
+export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, minDurationMs, prepainted = false, onFill }) => {
   const [percent, setPercent] = useState(0);
   const [phase, setPhase] = useState<'loading' | 'leaving' | 'done'>('loading');
   const startedAt = useRef(performance.now());
@@ -42,14 +50,39 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
     };
   }, []);
 
+  // Being ready mounts the header, the hero's controls and the scroll engine: a phone froze for 0.2 to 0.3 s on that, in
+  // the very frames the hero was being revealed. So all of it happens under the loader, which leaves only once the page
+  // draws steadily.
   useEffect(() => {
-    if (!pictured || !isReady) return;
-    setPercent(100);
-    setPhase((current) => (current === 'loading' ? 'leaving' : current));
-  }, [pictured, isReady]);
+    if (!prepainted || !isReady) return;
+    onFill?.();
+    const readyAt = performance.now();
+    let frame = 0;
+    let last = readyAt;
+    let steady = 0;
+    const leave = () => {
+      setPercent(100);
+      setPhase((current) => (current === 'loading' ? 'leaving' : current));
+    };
+    const tick = (now: number) => {
+      steady = now - last < STEADY_FRAME_MS ? steady + 1 : 0;
+      last = now;
+      const waited = now - readyAt;
+      // (the clock starts with the page itself: the mark has been up since the first paint)
+      const seen = now > minDurationMs || skipRef.current;
+      if (waited > SETTLE_LIMIT_MS || (seen && waited > FILL_MS && steady >= STEADY_FRAMES)) leave();
+      else frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    const hiddenTab = window.setTimeout(leave, SETTLE_LIMIT_MS + 1000); // no animation frames there
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(hiddenTab);
+    };
+  }, [prepainted, isReady, minDurationMs, onFill]);
 
   useEffect(() => {
-    if (pictured) return;
+    if (prepainted) return;
     let frame = 0;
     let value = 0;
     const tick = (now: number) => {
@@ -60,7 +93,8 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
       const rounded = Math.min(100, Math.round(value + (canFinish && value > 99.4 ? 1 : 0)));
       setPercent((previous) => (previous === rounded ? previous : rounded));
       if (rounded >= 100) {
-        setPhase('leaving');
+        // (the fallback below may have closed the loader already: never bring it back)
+        setPhase((current) => (current === 'loading' ? 'leaving' : current));
         return;
       }
       frame = requestAnimationFrame(tick);
@@ -77,7 +111,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
       cancelAnimationFrame(frame);
       window.clearInterval(fallback);
     };
-  }, [minDurationMs, pictured]);
+  }, [minDurationMs, prepainted]);
 
   useEffect(() => {
     if (phase !== 'leaving') return;
@@ -95,14 +129,16 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
     root.dataset.loader = phase === 'loading' ? (isReady ? 'ready' : 'loading') : phase === 'leaving' ? 'exit' : 'complete';
   }, [phase, isReady]);
 
-  // Tell the page a loader is up so the hero chrome stays hidden until it leaves.
+  // Tell the page a loader is up so the hero chrome stays hidden until it leaves (behind a prepainted loader, which
+  // covers everything, only until the page is ready: the chrome is then in place before the reveal).
+  const holdsChrome = phase === 'loading' && !(prepainted && isReady);
   useEffect(() => {
-    if (phase !== 'loading') return;
+    if (!holdsChrome) return;
     document.documentElement.dataset.loading = 'true';
     return () => {
       delete document.documentElement.dataset.loading;
     };
-  }, [phase]);
+  }, [holdsChrome]);
 
   if (phase === 'done') return null;
 
@@ -111,7 +147,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ isReady, onDone, onLeave, 
   const filling = percent > 90 ? 'is-full' : percent > 0 ? 'is-filling' : '';
   return (
     <div
-      className={`loader ${filling} ${pictured ? 'is-pictured' : ''} ${phase === 'leaving' ? 'is-leaving' : ''}`}
+      className={`loader ${filling} ${prepainted ? 'is-prepainted' : ''} ${phase === 'leaving' ? 'is-leaving' : ''}`}
       role="progressbar"
       aria-label={`Loading ${BRAND.name}`}
       aria-valuemin={0}

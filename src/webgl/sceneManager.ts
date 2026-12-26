@@ -329,7 +329,6 @@ export class SceneManager {
 
   // Intro: cans rise into the ring after the loader.
   private introArmedAt = -1;
-  private centreShown = false;
   private introStart = -1e9;
   public onRoar: (() => void) | null = null;
 
@@ -479,14 +478,30 @@ export class SceneManager {
     ]);
   }
 
-  /** Resolves in the next still moment: no finger down, no scroll, no ring travel, the entrance over. Six seconds at most. */
+  /** Resolves once the entrance has played, or at the first touch: loads that can wait never share its frames. */
+  private afterIntro() {
+    return new Promise<void>((resolve) => {
+      const check = () => {
+        if (this.disposed || this.isPointerDown || this.introStart < performance.now() - 2000) resolve();
+        else window.setTimeout(check, 200);
+      };
+      check();
+    });
+  }
+
+  /**
+   * Resolves in the next still moment: no finger down, no scroll, no ring travel, the entrance over. Six seconds at most,
+   * but never during the entrance. Under the loader nothing can be seen to stutter, so it resolves at once.
+   */
   private whenStill() {
     const start = performance.now();
     return new Promise<void>((resolve) => {
       const check = () => {
         const now = performance.now();
-        const still = !this.isPointerDown && now - this.lastActivityAt > 260 && this.introStart < now - 2000;
-        if (still || this.disposed || now - start > 6000) resolve();
+        const introOver = this.introStart < now - 2000;
+        const still = !this.isPointerDown && now - this.lastActivityAt > 260;
+        const covered = this.introStart === Number.POSITIVE_INFINITY;
+        if (this.disposed || covered || (introOver && (still || now - start > 6000))) resolve();
         else window.setTimeout(check, 120);
       };
       check();
@@ -631,9 +646,13 @@ export class SceneManager {
     const sharpen = () => void this.labels.ensureAlbedo(focusFlavor, 1);
     if (this.firstSharpLabel) {
       this.firstSharpLabel = false;
-      const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
-      if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(sharpen, { timeout: 2500 });
-      else window.setTimeout(sharpen, 1200);
+      const whenIdle = () => {
+        const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
+        if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(sharpen, { timeout: 2500 });
+        else window.setTimeout(sharpen, 1200);
+      };
+      if (this.isLowPower) void this.afterIntro().then(whenIdle);
+      else whenIdle();
     } else {
       sharpen();
     }
@@ -647,7 +666,7 @@ export class SceneManager {
     // stalled and the scroll hitched)
     if (!closeUp && this.isLowPower && !this.dataSaver) {
       // (never on the first touch: that put a 1.2 MB label on the phone's hands just as the can began to move)
-      void this.labels.ensureAlbedo(focusFlavor, 1).then(() => {
+      void this.afterIntro().then(() => this.labels.ensureAlbedo(focusFlavor, 1)).then(() => {
         const ahead = () => void this.labels.ensureAlbedo(this.carousel.getIndex(), 2);
         const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
         if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(ahead, { timeout: 3000 });
@@ -702,12 +721,8 @@ export class SceneManager {
     return THREE.MathUtils.clamp(this.currentTimelineProgress * (SCENE_SEQUENCE.length - 1) - (SCENE_SEQUENCE.length - 2), 0, 1);
   }
 
-  /**
-   * Holds the hero cans below frame until playIntro() (called when the loader leaves). With `centreShown` the centre can
-   * already stands in its place: a phone opens on a picture of it (opening.ts) and only its neighbours rise.
-   */
-  public armIntro(centreShown = false) {
-    this.centreShown = centreShown;
+  /** Holds the hero cans below frame until playIntro() (called when the loader leaves). */
+  public armIntro() {
     if (this.reducedMotion) return;
     this.introArmedAt = performance.now();
     this.introStart = Number.POSITIVE_INFINITY;
@@ -1391,7 +1406,7 @@ export class SceneManager {
 
   /**
    * The small label of every flavor. A phone shows three cans at a time, so it opens once those three wear theirs; the
-   * other five follow straight after, one behind the other, well before a swipe can reach them.
+   * other five follow once the entrance has played (or at the first touch), one behind the other.
    */
   private loadRingLabels() {
     const count = FLAVORS.length;
@@ -1403,6 +1418,7 @@ export class SceneManager {
     const first = [centre, centre + 1, centre + count - 1].map((index) => this.labels.ensureAlbedo(index % count, 0));
     this.labelled = Promise.all(first);
     void this.labelled.then(async () => {
+      await this.afterIntro();
       for (let step = 2; step <= count - 2; step += 1) await this.labels.ensureAlbedo((centre + step) % count, 0);
     });
   }
@@ -2180,7 +2196,7 @@ export class SceneManager {
         canRotY += below * 1.8;
       }
 
-      if (this.introStart > -1e8 && !(this.centreShown && stepDist < 0.5)) {
+      if (this.introStart > -1e8) {
         const rise = this.introProgress(time, stepDist);
         // held until the loader leaves
         if (this.introStart === Number.POSITIVE_INFINITY) can.visible = false;

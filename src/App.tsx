@@ -37,7 +37,7 @@ import { useHomeScroll } from './hooks/useHomeScroll';
 import { useCanKeys } from './hooks/useCanKeys';
 import { isLowPowerDevice, pickQuality, readDeviceSignals } from './webgl/devicePower';
 import { scrollVar } from './hooks/scrollVar';
-import { dropOpening, hasOpening, leaveOpening } from './opening';
+import { dropOpening, fillOpening, hasOpening, leaveOpening } from './opening';
 import { STUDIO_FILE, versioned } from './data/assetVersion';
 
 const pageLoaders: (() => Promise<unknown>)[] = [];
@@ -214,11 +214,11 @@ export const App: React.FC = () => {
   }, [loaderMode]);
   const [activeIndex, setActiveIndex] = useState<number>(getInitialFlavorIndex);
   const initialFlavorIndexRef = useRef(activeIndex);
-  // Phones: the home page opens on a picture of the first can (a link to another flavor keeps the black loader).
-  const [isPictured] = useState(() => loaderMode === 'cinematic' && activeIndex === 0 && hasOpening());
+  // Phones: the loader is already on screen, painted from the page's HTML (opening.ts).
+  const [isPrepainted] = useState(() => loaderMode === 'cinematic' && hasOpening());
   useEffect(() => {
-    if (!isPictured) dropOpening();
-  }, [isPictured]);
+    if (!isPrepainted) dropOpening();
+  }, [isPrepainted]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isFinderOpen, setIsFinderOpen] = useState(false);
   const [webGlAvailable, setWebGlAvailable] = useState(true);
@@ -313,7 +313,7 @@ export const App: React.FC = () => {
         performance.mark('grizzly:scene-import-end');
         // Let the loader and the page's first paint land before the (long) scene construction starts: the
         // text must never wait for WebGL.
-        if (!isPictured) await afterNextPaint(); // (the picture has been on screen since the HTML arrived)
+        if (!isPrepainted) await afterNextPaint(); // (a prepainted loader has been on screen since the HTML arrived)
         await prepareSceneParts();
         if (cancelled) return;
         const sm = new SceneManager(canvas);
@@ -336,7 +336,7 @@ export const App: React.FC = () => {
         sm.setMix(mixRef.current.size, mixRef.current.slots);
         sm.setMixStage(mixStageRef.current);
         // The cans are only held back for the loader's cinematic; a scene created later has no loader to release them.
-        if (initial.type === 'HOME' && loaderMode === 'cinematic') sm.armIntro(isPictured);
+        if (initial.type === 'HOME' && loaderMode === 'cinematic') sm.armIntro();
         // While the ring travels to a chosen flavor it passes the ones in between: those are not selections, so only
         // the flavor the ring is heading for becomes active (the slider announces the choice at once, not on arrival).
         const unsubscribe = sm.carousel.onChanged(({ index }) => {
@@ -370,7 +370,7 @@ export const App: React.FC = () => {
       window.clearTimeout(readyTimer);
       teardown();
     };
-  }, [sceneWanted, loaderMode, isPictured]);
+  }, [sceneWanted, loaderMode, isPrepainted]);
 
   // Once the first page is up and the browser is idle, fetch the other pages one by one, so opening one never waits.
   useEffect(() => {
@@ -382,7 +382,7 @@ export const App: React.FC = () => {
       if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 2000 });
       else setTimeout(run, 200);
     };
-    const timer = window.setTimeout(() => next(0), 1500);
+    const timer = window.setTimeout(() => next(0), 4000); // (after the hero's entrance)
     return () => {
       stopped = true;
       window.clearTimeout(timer);
@@ -644,7 +644,7 @@ export const App: React.FC = () => {
     sceneManagerRef.current?.setMixStage(element);
   }, []);
   const handlePreloaderLeave = useCallback(() => {
-    leaveOpening(() => sceneManagerRef.current?.heroCanBox() ?? null);
+    leaveOpening();
     sceneManagerRef.current?.playIntro();
   }, []);
   const handleTilt = useCallback((x: number, y: number) => sceneManagerRef.current?.setDeviceTilt(x, y), []);
@@ -658,7 +658,8 @@ export const App: React.FC = () => {
           isReady={isReady}
           onDone={handlePreloaderDone}
           onLeave={handlePreloaderLeave}
-          pictured={isPictured}
+          prepainted={isPrepainted}
+          onFill={fillOpening}
           minDurationMs={loaderMode === 'product' ? PRODUCT_LOADER_MS : MIN_LOADER_MS}
         />
       )}

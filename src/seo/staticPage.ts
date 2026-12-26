@@ -5,8 +5,6 @@
  * React replaces it as soon as the app mounts. Only confirmed facts appear here.
  */
 import { ABOUT_PAGE, BADGES, BRAND, GRIZZLY_BENEFITS, NUTRITION, STORES, isTodo } from '../data/brand';
-import { versioned } from '../data/assetVersion';
-import openingBackdrop from '../data/openingBackdrop.json';
 import { FAQ_ITEMS } from '../data/faq';
 import { PRIVACY } from '../data/privacy';
 import { PRODUCTS, getProductBySlug, getProductThumbUrl } from '../data/products';
@@ -129,27 +127,14 @@ export function staticHtml(route: SeoRoute): string {
 }
 
 /**
- * What a phone opens the home page on: the first can in its studio (see src/opening.ts). Upright phones only: the
- * picture is not downloaded anywhere else. The place given here is where the live can stands to within a few pixels at
- * any phone size (measured from 360x640 to 430x932); opening.ts closes the rest.
+ * The home page's loader for phones, in the HTML itself so it is there with the first paint (see src/opening.ts; its
+ * styles are in loader.css, shared with the loader React draws on wider screens).
  */
-const OPENING_MEDIA = '(max-width:767.98px) and (orientation:portrait)';
-export const OPENING_CSS = `
-.opening{display:none}
-@media ${OPENING_MEDIA}{
-.opening{display:block;position:fixed;top:0;left:0;right:0;height:100vh;height:100svh;z-index:9999;overflow:hidden;opacity:.999;background:black url(${openingBackdrop.image}) center/100% 100%;transition:opacity .48s ease .14s}
-.opening img{--h:100vh;position:absolute;top:calc(89px + var(--h)*.034);left:calc(50% + var(--h)*.0055);height:calc(var(--h)*.892 - 284px);width:auto;margin-left:calc((var(--h)*.892 - 284px)*${(-openingBackdrop.width / openingBackdrop.height / 2).toFixed(4)});transition:transform .3s cubic-bezier(.2,.7,.3,1)}
-@supports (height:100svh){.opening img{--h:100svh}}
-.opening i{position:absolute;left:50%;bottom:4.5rem;width:7rem;height:1px;margin-left:-3.5rem;background:rgba(255,255,255,.18);overflow:hidden;transition:opacity .2s}
-.opening i::after{content:'';position:absolute;inset:0;background:white;transform-origin:0 50%;animation:opening-line 6s cubic-bezier(.15,.7,.3,1) both}
-.opening.is-leaving{opacity:0;pointer-events:none}.opening.is-leaving i{opacity:0}
-}
-@keyframes opening-line{from{transform:scaleX(0)}to{transform:scaleX(.94)}}
-`;
-
 export function openingHtml(): string {
-  const { width, height } = openingBackdrop;
-  return `<div id="opening" class="opening" aria-hidden="true"><picture><source media="${OPENING_MEDIA}" type="image/webp" srcset="${versioned('/brand/opening/can.webp')}"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="${width}" height="${height}" fetchpriority="high" decoding="sync"></picture><i></i></div>`;
+  const [top, bottom] = BRAND.wordmark.map(escapeHtml);
+  const mark = (className: string) =>
+    `<span class="brand-mark brand-mark--horizontal ${className}"><span class="brand-mark__top">${top}</span><span class="brand-mark__bottom">${bottom}</span></span>`;
+  return `<div id="opening" class="opening" aria-hidden="true"><div class="loader__stage"><span class="loader__mark">${mark('loader__mark-base')}<span class="loader__mark-window">${mark('loader__mark-fill')}</span></span></div></div>`;
 }
 
 export { pageMeta };
