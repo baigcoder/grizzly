@@ -45,7 +45,7 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
     if (!enabled) return;
     const progressVar = scrollVar('--scroll-progress', '.scroll-progress');
     // these two only change near their own chapter, so they are left alone everywhere else (each write restyles them)
-    const heroVar = scrollVar('--scroll-progress', '.hero__hud, .hero-arrow');
+    const heroVar = scrollVar('--scroll-progress', '.hero__hud');
     const ctaVar = scrollVar('--scroll-progress', '.lineup__cta');
     const diveVar = scrollVar('--dive', '.hero__title');
     let ticking = false;

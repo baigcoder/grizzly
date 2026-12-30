@@ -227,43 +227,56 @@
 /* ---------- Hero ---------- */
 /* The hero title and arrows hold their place while the page scrolls (they fade and swell away with the dive) rather
    than riding up the screen with the hero section. */
+/* The arrows sit either side of the slider: the cans change size with the window, so no place between them stays clear. */
+.hero__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  max-width: calc(100vw - 2 * var(--space-md));
+  direction: ltr; /* the slider and the ring run left to right in every language */
+}
+
 .hero-arrow {
-  position: fixed;
-  top: var(--layout-arrow-top);
+  flex: none;
   display: grid;
   place-items: center;
   width: var(--control-size);
   height: var(--control-size);
+  border: var(--border-hairline) solid color-mix(in oklab, var(--color-text-primary) 45%, transparent);
+  border-radius: var(--radius-round);
   color: var(--color-text-primary);
-  transform: translate(-50%, -50%);
-  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-instant) var(--ease-out);
+  transition:
+    background-color var(--motion-instant) var(--ease-out),
+    border-color var(--motion-instant) var(--ease-out),
+    color var(--motion-instant) var(--ease-out);
 }
 
-.hero-arrow--prev { left: calc(50% - var(--layout-arrow-offset)); }
-.hero-arrow--next { left: calc(50% + var(--layout-arrow-offset)); }
-
-.hero-arrow__dots {
-  width: var(--space-xs);
-  height: auto;
-  fill: currentColor;
+.hero-arrow__icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.hero-arrow__dots--next {
-  transform: scaleX(-1);
+@media (hover: hover) {
+  .hero-arrow:hover {
+    background: var(--color-text-primary);
+    border-color: var(--color-text-primary);
+    color: var(--color-text-inverse);
+  }
 }
 
-.hero-arrow--prev:hover { transform: translate(calc(-50% - var(--space-2xs)), -50%); }
-.hero-arrow--next:hover { transform: translate(calc(-50% + var(--space-2xs)), -50%); }
 .hero-arrow:active { opacity: var(--opacity-pressed); }
 
 /* The hero HUD fades out over the first half of the hero → flavor transition. */
-.hero__hud,
-.hero-arrow {
+.hero__hud {
   opacity: clamp(0, calc(1 - var(--scroll-progress, 0) * var(--hero-fade-rate)), 1);
 }
 
-.hero:not(.is-active) .hero__hud,
-.hero:not(.is-active) .hero-arrow {
+.hero:not(.is-active) .hero__hud {
   pointer-events: none;
 }
 
@@ -309,7 +322,8 @@
 .flavor-slider {
   position: relative;
   width: var(--layout-slider-width);
-  max-width: calc(100vw - 2 * var(--space-2xl));
+  flex: 0 1 auto;
+  min-width: 0;
   height: var(--control-size);
   cursor: pointer;
   touch-action: none;
@@ -878,9 +892,6 @@ a.site-footer__link:hover {
     width: var(--space-md);
     height: var(--space-md);
   }
-
-  .hero-arrow--prev { left: var(--space-xl); }
-  .hero-arrow--next { left: calc(100% - var(--space-xl)); }
 
   .hero__title {
     font-size: var(--font-size-menu);

@@ -210,9 +210,7 @@
   --size-benefit-icon: 1.75rem;
   --size-field: 4rem;
   --layout-loader-word-max: 64rem;   /* loader wordmark width cap */
-  --layout-arrow-offset: 11rem;      /* hero arrows from the centre line, either side of the centre can (as in the reference) */
   --layout-header-scrim: 8.5rem;     /* dark fade behind the header over close-up chapters */
-  --layout-arrow-top: 47%;           /* hero arrows at the centre can's mid-height */
   --layout-slider-width: 37.5rem;
   --layout-letters-inset: 8.2rem;
   --layout-footer-max: 50rem;

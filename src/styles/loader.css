@@ -168,15 +168,13 @@
 
 /* The loader owns the screen: header and hero HUD wait until it leaves. */
 html[data-loading='true'] .site-header,
-html[data-loading='true'] .hero__hud,
-html[data-loading='true'] .hero-arrow {
+html[data-loading='true'] .hero__hud {
   opacity: 0;
   visibility: hidden;
 }
 
 .site-header,
-.hero__hud,
-.hero-arrow {
+.hero__hud {
   transition: opacity var(--motion-slow) var(--ease-out);
 }
 

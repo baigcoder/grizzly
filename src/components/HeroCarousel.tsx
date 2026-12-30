@@ -12,19 +12,15 @@ interface HeroCarouselProps {
   onNext: () => void;
 }
 
-const ArrowDots: React.FC<{ direction: 'prev' | 'next' }> = ({ direction }) => (
-  <svg viewBox="0 0 10 20" className={`hero-arrow__dots hero-arrow__dots--${direction}`} aria-hidden="true">
-    <circle cx="9" cy="1.5" r="1.2" opacity="0.35" />
-    <circle cx="5.5" cy="5.5" r="1.2" opacity="0.6" />
-    <circle cx="1.5" cy="10" r="1.4" />
-    <circle cx="5.5" cy="14.5" r="1.2" opacity="0.6" />
-    <circle cx="9" cy="18.5" r="1.2" opacity="0.35" />
+const Chevron: React.FC<{ direction: 'prev' | 'next' }> = ({ direction }) => (
+  <svg viewBox="0 0 20 20" className="hero-arrow__icon" aria-hidden="true">
+    <path d={direction === 'prev' ? 'm12 4.5-5.5 5.5 5.5 5.5' : 'm8 4.5 5.5 5.5L8 15.5'} />
   </svg>
 );
 
 /**
- * Hero HUD over the 3D ring: prev/next arrows beside the focused can, flavor
- * name, rainbow flavor slider and the scroll prompt. The ring itself is WebGL.
+ * Hero HUD over the 3D ring: the flavor name, the rainbow flavor slider between
+ * its prev/next arrows, and the scroll prompt. The ring itself is WebGL.
  */
 export const HeroCarousel: React.FC<HeroCarouselProps> = React.memo(({ activeIndex, isActive, onSelectFlavor, onPrev, onNext }) => {
   const flavor = FLAVORS[activeIndex % FLAVORS.length];
@@ -64,46 +60,47 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = React.memo(({ activeInd
       {/* The direct answer to "What is Grizzly Energy?" comes first in the document (same text as the FAQ answer). */}
       <p className="sr-only" id="what-is-grizzly">{BRAND.summary}</p>
 
-      <button type="button" className="hero-arrow hero-arrow--prev" onClick={onPrev} aria-label="Previous flavor">
-        <ArrowDots direction="prev" />
-      </button>
-      <button type="button" className="hero-arrow hero-arrow--next" onClick={onNext} aria-label="Next flavor">
-        <ArrowDots direction="next" />
-      </button>
-
       <div className="hero__hud">
         <div className="hero__title-wrap">
           <RevealText key={flavor.id + locale} id="hero-title" as="h2" className="hero__title display" lines={titleLines} label={locale === 'ur' ? undefined : flavor.name} joiner={flavor.name.includes(' ') ? ' ' : ''} split="lines" />
         </div>
 
-        <div
-          ref={sliderRef}
-          className="flavor-slider"
-          role="slider"
-          aria-orientation="horizontal"
-          tabIndex={0}
-          aria-label="Flavor"
-          aria-valuemin={1}
-          aria-valuemax={FLAVORS.length}
-          aria-valuenow={activeIndex + 1}
-          aria-valuetext={flavor.name}
-          style={{ '--slider-position': activeIndex / last } as React.CSSProperties}
-          onKeyDown={onSliderKeyDown}
-          onPointerDown={(event) => {
-            draggingRef.current = true;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            selectFromPointer(event.clientX);
-          }}
-          onPointerMove={(event) => draggingRef.current && selectFromPointer(event.clientX)}
-          onPointerUp={() => {
-            draggingRef.current = false;
-          }}
-          onPointerCancel={() => {
-            draggingRef.current = false;
-          }}
-        >
-          <span className="flavor-slider__track" />
-          <span className="flavor-slider__handle" />
+        <div className="hero__controls">
+          <button type="button" className="hero-arrow" onClick={onPrev} aria-label="Previous flavor">
+            <Chevron direction="prev" />
+          </button>
+          <div
+            ref={sliderRef}
+            className="flavor-slider"
+            role="slider"
+            aria-orientation="horizontal"
+            tabIndex={0}
+            aria-label="Flavor"
+            aria-valuemin={1}
+            aria-valuemax={FLAVORS.length}
+            aria-valuenow={activeIndex + 1}
+            aria-valuetext={flavor.name}
+            style={{ '--slider-position': activeIndex / last } as React.CSSProperties}
+            onKeyDown={onSliderKeyDown}
+            onPointerDown={(event) => {
+              draggingRef.current = true;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              selectFromPointer(event.clientX);
+            }}
+            onPointerMove={(event) => draggingRef.current && selectFromPointer(event.clientX)}
+            onPointerUp={() => {
+              draggingRef.current = false;
+            }}
+            onPointerCancel={() => {
+              draggingRef.current = false;
+            }}
+          >
+            <span className="flavor-slider__track" />
+            <span className="flavor-slider__handle" />
+          </div>
+          <button type="button" className="hero-arrow" onClick={onNext} aria-label="Next flavor">
+            <Chevron direction="next" />
+          </button>
         </div>
 
         <p className="hero__scroll-hint">{t('scroll')}</p>

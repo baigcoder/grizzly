@@ -121,3 +121,21 @@ test('nothing of the home scene stays behind a product opened from it', async ({
   await expect(page.locator('#pdp-title')).toBeVisible();
   expect(await lettersShown()).toBe(false);
 });
+
+test('the hero arrows stand beside the slider, on screen and clear of the flavor name', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1280, 720], [1920, 1080]]) {
+    await open(page, '/', width, height);
+    await page.waitForFunction(() => ['complete', 'none'].includes(document.documentElement.dataset.loader ?? ''), null, { timeout: 30_000 });
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    const slider = await box('.flavor-slider');
+    const title = await box('.hero__title-wrap');
+    const prev = await box('[aria-label="Previous flavor"]');
+    const next = await box('[aria-label="Next flavor"]');
+    expect(prev.x, `${width}`).toBeGreaterThanOrEqual(8);
+    expect(next.x + next.width, `${width}`).toBeLessThanOrEqual(width - 8);
+    expect(prev.x + prev.width, `${width}`).toBeLessThanOrEqual(slider.x - 8);
+    expect(next.x, `${width}`).toBeGreaterThanOrEqual(slider.x + slider.width + 8);
+    expect(prev.y, `${width}`).toBeGreaterThanOrEqual(title.y + title.height);
+    expect(Math.min(prev.width, prev.height), `${width}`).toBeGreaterThanOrEqual(44);
+  }
+});
