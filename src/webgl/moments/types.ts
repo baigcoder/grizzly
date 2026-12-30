@@ -8,5 +8,7 @@ import type { SceneManager } from '../sceneManager';
 export interface SceneMoment {
   /** `seconds` is the scene clock in seconds. */
   update(seconds: number, scene: SceneManager): void;
+  /** Home is left for another page: put away whatever is still showing (`update` only runs on home). */
+  leave?(scene: SceneManager): void;
   dispose(): void;
 }

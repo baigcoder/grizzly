@@ -103,3 +103,21 @@ test('background decorations stand still on pages that never show them', async (
   );
   expect(running).toBe(0);
 });
+
+test('nothing of the home scene stays behind a product opened from it', async ({ page }) => {
+  await open(page, '/', 1440, 900);
+  await page.waitForFunction(() => ['complete', 'none'].includes(document.documentElement.dataset.loader ?? ''), null, { timeout: 30_000 });
+  type Mesh = { visible: boolean; renderOrder: number };
+  const lettersShown = () =>
+    page.evaluate(() =>
+      (window as unknown as { __GRIZZLY_SCENE__: { scene: { children: Mesh[] } } }).__GRIZZLY_SCENE__.scene.children.some((mesh) => mesh.renderOrder === -400 && mesh.visible)
+    );
+  await page.evaluate(() => {
+    const box = document.getElementById('profile')!.getBoundingClientRect();
+    window.scrollTo({ top: box.top + window.scrollY, behavior: 'instant' });
+  });
+  await expect.poll(lettersShown).toBe(true);
+  await page.locator('#profile a[href^="/products/"]').first().click();
+  await expect(page.locator('#pdp-title')).toBeVisible();
+  expect(await lettersShown()).toBe(false);
+});

@@ -117,6 +117,10 @@ export class GhostText implements SceneMoment {
     this.material.uniforms.uOpacity.value = opacity;
   }
 
+  leave() {
+    this.mesh.visible = false;
+  }
+
   dispose() {
     this.disposed = true;
     this.mesh.removeFromParent();

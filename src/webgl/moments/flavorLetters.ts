@@ -110,6 +110,10 @@ export class FlavorLetters implements SceneMoment {
     this.material.uniforms.uOpacity.value = weight * 0.85;
   }
 
+  leave() {
+    this.mesh.visible = false;
+  }
+
   dispose() {
     this.disposed = true;
     this.mesh.removeFromParent();

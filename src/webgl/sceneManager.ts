@@ -1286,6 +1286,7 @@ export class SceneManager {
     this.routeMode = mode;
     this.routeSet = true;
     if (mode === 'HOME') this.loadRingLabels();
+    else this.moments.forEach((moment) => moment.leave?.(this)); // the flavor letters stayed behind the product's text
     if (mode === 'MIX') this.labelled = Promise.all(FLAVORS.map((_, index) => this.labels.ensureAlbedo(index, 0)));
     this.pack?.reset();
     this.stagePackCount = 1;

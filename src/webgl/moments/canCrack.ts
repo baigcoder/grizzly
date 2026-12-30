@@ -87,6 +87,12 @@ export class CanCrack implements SceneMoment {
     }
   }
 
+  leave(scene: SceneManager) {
+    if (!this.armed) return;
+    const can = scene.cans[this.index];
+    this.finish(can ? getCanParts(can) : undefined);
+  }
+
   dispose() {
     this.armed = false;
   }

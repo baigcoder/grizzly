@@ -21,5 +21,9 @@ export class ZamzamLight implements SceneMoment {
     scene.data.glow *= 1 - 0.7 * present;
   }
 
+  leave(scene: SceneManager) {
+    scene.zamzamLight = 0;
+  }
+
   dispose() {}
 }
