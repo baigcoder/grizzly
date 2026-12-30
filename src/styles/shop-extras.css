@@ -522,7 +522,7 @@ select.field__input--plain option {
   text-align: right;
 }
 
-[dir='rtl'] :is(h1, h2, h3, p, a, button, label, legend, dt, dd, th, td, strong, blockquote, .pack-option__label, .bag-item__meta, .bag-item__mix-list) {
+[dir='rtl'] :is(h1, h2, h3, p, a, button, label, legend, dt, dd, th, td, strong, blockquote, .pack-option__label, .bag-item__meta, .bag-item__mix-list, .shop-can__taste, .shop-can__unit, .shop-packs__option span) {
   unicode-bidi: plaintext;
 }
 

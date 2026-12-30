@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { PRODUCTS, PLACEHOLDER_PRICING, formatPrice, type Product } from '../data/products';
-import { BRAND, BADGES } from '../data/brand';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { PACK_OPTIONS, PRODUCTS, PLACEHOLDER_PRICING, formatPrice, type PackOption, type Product } from '../data/products';
+import { BRAND, BADGES, COMMERCE } from '../data/brand';
 import { ButtonLabel } from './ButtonLabel';
 import { LitCan } from './LitCan';
+import { QuantityStepper } from './QuantityStepper';
 import { flyToBag, shownShot } from './flyToBag';
 import { audioManager } from '../audio/audioManager';
 import { useCart } from '../store/cart';
@@ -12,33 +13,85 @@ interface ShopPageProps {
   onNavigate: (url: string) => void;
 }
 
+/** What a pack saves against the same cans bought one by one, in whole percent, rounded down. */
+const saving = (pack: PackOption) => {
+  const singly = PACK_OPTIONS[0].price * pack.count;
+  return Math.floor(((singly - pack.price) * 100) / singly);
+};
+
+/** The size last chosen, so coming back from a flavor's page does not reset it. */
+let lastPackId: PackOption['id'] = PACK_OPTIONS[0].id;
+
+/** Add, or once this pack is in the bag, how many of it. */
+const BuyControl: React.FC<{ product: Product; pack: PackOption }> = ({ product, pack }) => {
+  const { items, addItem, updateQuantity } = useCart();
+  const box = useRef<HTMLDivElement>(null);
+  const refocus = useRef(false);
+  const lineId = `${product.slug}_${pack.id}`;
+  const quantity = items.find((line) => line.id === lineId)?.quantity ?? 0;
+  const inBag = quantity > 0;
+
+  // the button that was pressed has just been swapped for the other control: the keyboard stays in the same place
+  useLayoutEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    box.current?.querySelector<HTMLElement>('button:last-of-type')?.focus({ preventScroll: true });
+  }, [inBag]);
+
+  return (
+    <div ref={box} className="shop-can__control">
+      {inBag ? (
+        <QuantityStepper
+          value={quantity}
+          min={0}
+          label={`${product.name}, ${pack.label}`}
+          onChange={(next) => {
+            refocus.current = next === 0;
+            audioManager.play('click');
+            updateQuantity(lineId, next);
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          className="button-outline shop-can__add"
+          aria-label={`Add ${product.name}, ${pack.label} to bag`}
+          disabled={!pack.inStock}
+          onClick={(event) => {
+            if (!addItem(product, pack.id, 1).ok) return;
+            refocus.current = true;
+            audioManager.play('open');
+            flyToBag(shownShot(product.slug), event.currentTarget, `${product.name}, ${pack.label}`);
+          }}
+        >
+          {pack.inStock ? 'Add' : 'Sold out'}
+        </button>
+      )}
+    </div>
+  );
+};
+
 /**
- * The range standing in the studio, two rows of four: each can opens its flavor (a real link), and Add puts one can in
- * the bag without leaving the page. Packs are chosen on the flavor's own page or mixed at /mix.
+ * The range standing in the studio, two rows of four. One switch sets the pack size for every can: the prices follow it,
+ * and Add puts that pack in the bag without leaving the page. Each can opens its flavor (a real link).
  */
 export const ShopPage: React.FC<ShopPageProps> = ({ onNavigate }) => {
   const { t } = useLocale();
-  const { addItem } = useCart();
-  const [result, setResult] = useState<{ slug: string; ok: boolean } | null>(null);
-
-  useEffect(() => {
-    if (!result) return;
-    const timer = window.setTimeout(() => setResult(null), 1800);
-    return () => window.clearTimeout(timer);
-  }, [result]);
+  const { items, totals } = useCart();
+  const [packId, setPackId] = useState<PackOption['id']>(lastPackId);
+  const pack = PACK_OPTIONS.find((option) => option.id === packId) ?? PACK_OPTIONS[0];
 
   const go = (url: string) => (event: React.MouseEvent) => {
     event.preventDefault();
     onNavigate(url);
   };
 
-  const add = (product: Product, button: HTMLElement) => {
-    const { ok } = addItem(product, product.packOptions[0].id, 1);
-    setResult({ slug: product.slug, ok });
-    if (!ok) return;
-    audioManager.play('open');
-    flyToBag(shownShot(product.slug), button, `${product.name}, ${product.packOptions[0].label}`);
-  };
+  const delivery =
+    items.length === 0
+      ? `Free delivery from ${formatPrice(COMMERCE.freeDeliveryThreshold)}.`
+      : totals.toFreeDelivery > 0
+        ? `Add ${formatPrice(totals.toFreeDelivery)} more for free delivery.`
+        : 'Your order has free delivery.';
 
   return (
     <section className="shop-page" aria-labelledby="shop-title">
@@ -50,36 +103,56 @@ export const ShopPage: React.FC<ShopPageProps> = ({ onNavigate }) => {
         </p>
       </header>
 
+      <div className="shop-bar">
+        <fieldset className="shop-packs">
+          <legend className="sr-only">Pack size</legend>
+          {PACK_OPTIONS.map((option) => (
+            <label key={option.id} className={`shop-packs__option ${option.id === pack.id ? 'is-selected' : ''}`}>
+              <input
+                type="radio"
+                name="shop-pack"
+                value={option.id}
+                checked={option.id === pack.id}
+                onChange={() => {
+                  lastPackId = option.id;
+                  setPackId(option.id);
+                  audioManager.play('click');
+                }}
+              />
+              <span>{option.label}</span>
+              {saving(option) > 0 && <span className="shop-packs__saving">Save {saving(option)}%</span>}
+            </label>
+          ))}
+        </fieldset>
+        <div className="shop-bar__notes">
+          <p>{delivery}</p>
+          <a className="shop-bar__mix" href="/mix" onClick={go('/mix')}>Mix your own pack</a>
+        </div>
+      </div>
+
       <ul className="shop-grid">
-        {PRODUCTS.map((product) => {
-          const single = product.packOptions[0];
-          const state = result?.slug === product.slug ? result : null;
-          return (
-            <li key={product.slug} className="shop-can" data-accent={product.accentToken}>
-              <a className="shop-can__link" href={`/products/${product.slug}`} onClick={go(`/products/${product.slug}`)}>
-                <LitCan slug={product.slug} floor />
+        {PRODUCTS.map((product) => (
+          <li key={product.slug} className="shop-can" data-accent={product.accentToken}>
+            <a className="shop-can__link" href={`/products/${product.slug}`} onClick={go(`/products/${product.slug}`)}>
+              <LitCan slug={product.slug} floor />
+              <span className="shop-can__title">
+                {product.edition && <span className="shop-can__edition">{product.edition}</span>}
                 <span className="shop-can__name display">{product.name}</span>
-                <span className="shop-can__taste">
-                  {product.edition && <span className="shop-can__edition">{product.edition}. </span>}
-                  {product.tagline}
+              </span>
+              <span className="shop-can__taste">{product.tagline}</span>
+            </a>
+            <div className="shop-can__buy">
+              <span className="shop-can__price">
+                {formatPrice(pack.price)}
+                <span className="shop-can__unit">
+                  {pack.label}
+                  {pack.count > 1 && `, ${formatPrice(pack.unitPrice)} each`}
                 </span>
-              </a>
-              <div className="shop-can__buy">
-                <span className="shop-can__price">
-                  {formatPrice(single.price)} <span className="shop-can__unit">{single.label}</span>
-                </span>
-                <button
-                  type="button"
-                  className={`button-outline shop-can__add ${state?.ok ? 'is-added' : ''}`}
-                  aria-label={`Add ${product.name}, ${single.label} to bag`}
-                  onClick={(event) => add(product, event.currentTarget)}
-                >
-                  {state ? (state.ok ? 'Added' : 'Not added') : 'Add'}
-                </button>
-              </div>
-            </li>
-          );
-        })}
+              </span>
+              <BuyControl product={product} pack={pack} />
+            </div>
+          </li>
+        ))}
       </ul>
 
       <aside className="shop-page__mix" aria-labelledby="shop-mix-title">

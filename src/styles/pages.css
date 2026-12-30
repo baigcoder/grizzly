@@ -223,7 +223,87 @@ body:has(.site-menu:hover) .cursor-ring {
   align-items: end;
   justify-content: space-between;
   gap: var(--space-sm) var(--space-3xl);
-  margin-bottom: var(--space-2xl);
+  margin-bottom: var(--space-lg);
+}
+
+/* one pack size for the whole range, with what an order still needs for free delivery */
+.shop-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-2xl);
+  margin-bottom: var(--space-xl);
+}
+
+.shop-packs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 34rem);
+  min-width: 0;
+  padding: var(--space-3xs);
+  border: var(--border-hairline) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-panel);
+}
+
+.shop-packs__option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  border-radius: var(--radius-xs);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--motion-instant) var(--ease-out), color var(--motion-instant) var(--ease-out);
+}
+
+.shop-packs__option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shop-packs__option.is-selected {
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+}
+
+.shop-packs__option:has(input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (hover: hover) {
+  .shop-packs__option:not(.is-selected):hover { background: var(--color-action-ghost-hover); }
+}
+
+.shop-packs__saving {
+  font-size: var(--font-size-sm);
+  opacity: 0.75;
+}
+
+.shop-bar__notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-lg);
+}
+
+.shop-bar__mix {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.shop-bar__mix:hover {
+  color: var(--color-text-primary);
 }
 
 .shop-page__title {
@@ -273,8 +353,8 @@ body:has(.site-menu:hover) .cursor-ring {
 }
 
 .shop-can__link .lit-can {
-  width: clamp(8rem, 11.5vw, 13rem);
-  margin: 0 auto var(--space-3xl);
+  width: clamp(8rem, 10vw, 12rem);
+  margin: 0 auto var(--space-2xl);
   transition: transform var(--motion-slow) var(--ease-out);
 }
 
@@ -291,8 +371,23 @@ body:has(.site-menu:hover) .cursor-ring {
   color: var(--color-text-muted);
 }
 
+.shop-can__title {
+  position: relative;
+  display: grid;
+}
+
+/* stands in the can's reflection, so the names of a row stay level */
 .shop-can__edition {
-  color: var(--color-text-primary);
+  position: absolute;
+  bottom: calc(100% + var(--space-2xs));
+  inset-inline-start: 0;
+  padding: var(--space-3xs) var(--space-2xs);
+  border: var(--border-hairline) solid var(--color-accent);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-base);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
 }
 
 .shop-can__buy {
@@ -308,18 +403,19 @@ body:has(.site-menu:hover) .cursor-ring {
 }
 
 .shop-can__unit {
+  display: block;
   color: var(--color-text-muted);
   font-size: var(--font-size-md);
 }
 
 .shop-can__add {
   min-width: 6.5rem;
+  min-height: calc(var(--control-size) + 2 * var(--border-hairline)); /* as tall as the stepper it turns into */
   background: var(--color-surface-base);
 }
 
-.shop-can__add.is-added {
-  background: var(--color-text-primary);
-  color: var(--color-text-inverse);
+.shop-can__control {
+  flex: none;
 }
 
 .shop-page__mix {
@@ -1019,6 +1115,23 @@ body:has(.site-menu:hover) .cursor-ring {
     padding-inline: var(--space-xl);
   }
 
+  /* four narrow columns, or two on a phone: the price, then the control across the whole column */
+  .shop-can__buy {
+    display: grid;
+    justify-content: stretch;
+    gap: var(--space-2xs);
+    margin-top: var(--space-2xs);
+  }
+
+  .shop-can__add,
+  .shop-can__control .stepper {
+    width: 100%;
+  }
+
+  .shop-can__control .stepper {
+    justify-content: space-between;
+  }
+
   /* the pack, then the flavors right under it, so every pick lands in view; the price stays at the thumb */
   .builder {
     grid-template-columns: minmax(0, 1fr);
@@ -1181,17 +1294,36 @@ body:has(.site-menu:hover) .cursor-ring {
   }
 
   .shop-page__head {
-    margin-bottom: var(--space-lg);
+    margin-bottom: var(--space-sm);
+  }
+
+  .shop-page__title {
+    font-size: min(var(--size-225), 6.7vw); /* one line */
+  }
+
+  .shop-page__lead {
+    font-size: var(--font-size-md);
+  }
+
+  .shop-bar {
+    gap: var(--space-2xs);
+    margin-bottom: var(--space-md);
+  }
+
+  .shop-bar__notes {
+    justify-content: space-between;
+    width: 100%;
+    font-size: var(--font-size-md);
   }
 
   .shop-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2xl) var(--space-md);
+    gap: var(--space-xl) var(--space-md);
   }
 
   .shop-can__link .lit-can {
-    width: min(68%, 8.5rem);
-    margin-bottom: var(--space-2xl);
+    width: min(50%, 6.5rem);
+    margin-bottom: var(--space-xl);
   }
 
   .shop-can__name {
@@ -1200,10 +1332,6 @@ body:has(.site-menu:hover) .cursor-ring {
 
   .shop-can__taste {
     font-size: var(--font-size-md);
-  }
-
-  .shop-can__buy {
-    display: grid;
   }
 
   .shop-page__mix {

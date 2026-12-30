@@ -331,9 +331,12 @@ body:has(main.page) .site-header::before {
     color var(--motion-instant) var(--ease-out);
 }
 
-.button-outline:hover {
-  background: var(--color-text-primary);
-  color: var(--color-text-inverse);
+/* only where there is a pointer: after a tap a phone keeps "hover", and the button stayed white */
+@media (hover: hover) {
+  .button-outline:hover {
+    background: var(--color-text-primary);
+    color: var(--color-text-inverse);
+  }
 }
 
 .button-outline:active {

@@ -40,6 +40,9 @@ work stands, what is still wrong, and how to check your own changes.
   measured there and made again in code at about the same length, pitch and loudness, at the same moments; no file of
   theirs is used. The constant background hum and the whoosh between other chapters are gone, as the reference has
   neither. Our own can opening and growl stay. Sound is still off until the visitor taps the speaker in the header.
+- **Shop page.** One switch (1, 6, 12, 24 cans) sets the pack for every can; prices and savings follow `commerce.packs` in
+  `grizzly.json`. Add becomes a − 1 + stepper. A line counts down to free delivery, and limited cans carry a label.
+  Opening a flavor still starts at its own default pack, not the one chosen in the shop.
 - **Small text and links on phones.** Nothing under 11.5 px; flavor links are 44 px wide on 360 px screens.
 
 **What changed on December 26, newest first**
