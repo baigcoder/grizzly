@@ -14,6 +14,8 @@ export const POLICIES = grizzly.policies;
 export const COMMERCE = grizzly.commerce;
 export const REVIEWS: Array<{ author: string; rating: number; text: string }> = grizzly.reviews;
 export const HALAL_PAGE = grizzly.halalPage;
+/** The papers behind the halal, Zamzam and nutrition claims (grizzly.json → proof). */
+export const PROOF = grizzly.proof;
 export const ABOUT_PAGE = grizzly.aboutPage;
 export type Store = { name: string; city: string; address: string; mapUrl?: string };
 /** Retail stores: empty until the list is confirmed. */
@@ -24,6 +26,10 @@ export const LIMITED_EDITION = grizzly.limitedEdition;
 export function isTodo(value: unknown): boolean {
   return typeof value === 'string' && value.trim().startsWith('TODO');
 }
+
+/** 'Certified' is a certifier's word: used only once the certificate itself is published. */
+export const HALAL_CERTIFIED = [PROOF.halal.certifier, PROOF.halal.licence, PROOF.halal.document].every((value) => !isTodo(value));
+export const HALAL_STATUS = HALAL_CERTIFIED ? 'Halal certified' : 'Halal';
 
 /** Returns the value, or a neutral fallback while it is still TODO. */
 export function confirmed(value: string, fallback = 'To be confirmed'): string {

@@ -34,9 +34,11 @@ import type { MenuItem } from './components/MenuDrawer';
 import { useCart } from './store/cart';
 import { useSmoothScroll, prefersReducedMotion } from './hooks/useSmoothScroll';
 import { useHomeScroll } from './hooks/useHomeScroll';
+import { followScroll, hasScrollEngine } from './hooks/scrollClock';
 import { useCanKeys } from './hooks/useCanKeys';
 import { isLowPowerDevice, pickQuality, readDeviceSignals } from './webgl/devicePower';
 import { scrollVar } from './hooks/scrollVar';
+import { audioManager } from './audio/audioManager';
 import { dropOpening, fillOpening, hasOpening, leaveOpening } from './opening';
 import { STUDIO_FILE, versioned } from './data/assetVersion';
 
@@ -67,6 +69,7 @@ const HalalPage = page(() => import('./components/HalalPage').then((m) => m.Hala
 const LimitedPage = page(() => import('./components/LimitedPage').then((m) => m.LimitedPage));
 const AboutPage = page(() => import('./components/AboutPage').then((m) => m.AboutPage));
 const PrivacyPage = page(() => import('./components/PrivacyPage').then((m) => m.PrivacyPage));
+const ReturnsPage = page(() => import('./components/PrivacyPage').then((m) => m.ReturnsPage));
 const StoreLocator = page(() => import('./components/StoreLocator').then((m) => m.StoreLocator));
 
 /**
@@ -123,6 +126,7 @@ export type AppRoute =
   | { type: 'ABOUT' }
   | { type: 'STORES' }
   | { type: 'PRIVACY' }
+  | { type: 'RETURNS' }
   | { type: 'NOT_FOUND' }
   | { type: 'PRODUCT'; slug: string };
 
@@ -137,6 +141,7 @@ const STATIC_ROUTES: Record<string, AppRoute> = {
   '/about': { type: 'ABOUT' },
   '/stores': { type: 'STORES' },
   '/privacy': { type: 'PRIVACY' },
+  '/returns': { type: 'RETURNS' },
 };
 
 function parseCurrentRoute(): AppRoute {
@@ -411,34 +416,39 @@ export const App: React.FC = () => {
     // written on the pinned stage only (on <html> it re-styled the whole page every scroll frame)
     const exitVar = scrollVar('--pdp-exit', '.pdp-stage');
     let pageEnd = false;
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const sm = sceneManagerRef.current;
-        sm?.setProductScroll(window.scrollY / window.innerHeight);
-        // The pinned can (and its hint) lift away as the full-width related flavors arrive: from their
-        // top entering the screen until it is 40% up (it used to wait for the page's last 0.8 screens, so the can sat
-        // over the related cards). Falls back to the page end when there is no related section.
-        const related = document.querySelector('.pdp-section--related');
-        const height = window.innerHeight;
-        // the can turns with the page: front above the facts, its facts panel once they are at reading height
-        const facts = document.querySelector('.pdp-section--facts');
-        if (facts) sm?.setProductTurn((height * 0.96 - facts.getBoundingClientRect().top) / (height * 0.6));
-        const exit = related
-          ? Math.min(1, Math.max(0, (height - related.getBoundingClientRect().top) / (height * 0.6)))
-          : Math.min(1, Math.max(0, 1 - (document.documentElement.scrollHeight - window.scrollY - height) / height / 0.8));
-        sm?.setProductExit(exit);
-        exitVar.set(exit.toFixed(3));
-        if (exit > 0.35 !== pageEnd) {
-          pageEnd = exit > 0.35;
-          document.documentElement.toggleAttribute('data-pdp-end', pageEnd);
-        }
-      });
+    const place = (scrollY: number) => {
+      const sm = sceneManagerRef.current;
+      sm?.setProductScroll(scrollY / window.innerHeight);
+      // The pinned can (and its hint) lift away as the full-width related flavors arrive: from their
+      // top entering the screen until it is 40% up (it used to wait for the page's last 0.8 screens, so the can sat
+      // over the related cards). Falls back to the page end when there is no related section.
+      const related = document.querySelector('.pdp-section--related');
+      const height = window.innerHeight;
+      // the can turns with the page: front above the facts, its facts panel once they are at reading height
+      const facts = document.querySelector('.pdp-section--facts');
+      if (facts) sm?.setProductTurn((height * 0.96 - facts.getBoundingClientRect().top) / (height * 0.6));
+      const exit = related
+        ? Math.min(1, Math.max(0, (height - related.getBoundingClientRect().top) / (height * 0.6)))
+        : Math.min(1, Math.max(0, 1 - (document.documentElement.scrollHeight - scrollY - height) / height / 0.8));
+      sm?.setProductExit(exit);
+      exitVar.set(exit.toFixed(3));
+      if (exit > 0.35 !== pageEnd) {
+        pageEnd = exit > 0.35;
+        document.documentElement.toggleAttribute('data-pdp-end', pageEnd);
+      }
     };
-    onScroll();
+    const onScroll = () => {
+      if (hasScrollEngine()) return; // it reports every move itself, below
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => place(window.scrollY));
+    };
+    place(window.scrollY);
+    // smooth scrolling reports each move in its own frame, so the can never trails the page (scrollClock.ts)
+    const unfollow = followScroll(place);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
+      unfollow();
       window.removeEventListener('scroll', onScroll);
       exitVar.clear();
       document.documentElement.removeAttribute('data-pdp-end');
@@ -543,7 +553,9 @@ export const App: React.FC = () => {
   const scrollToSection = useCallback(
     (sectionId: string) => {
       const element = document.getElementById(sectionId);
-      if (element) scrollToElement(element);
+      if (!element) return;
+      audioManager.lockNav();
+      scrollToElement(element);
     },
     [scrollToElement]
   );
@@ -559,6 +571,8 @@ export const App: React.FC = () => {
   const openBag = useCallback(() => toggleCart(true), [toggleCart]);
   const closeBag = useCallback(() => toggleCart(false), [toggleCart]);
   const closeFinder = useCallback(() => setIsFinderOpen(false), []);
+
+  const goToFooter = useCallback(() => scrollToSection('site-footer'), [scrollToSection]);
 
   const goToSection = useCallback(
     (sectionId: string) => (isHome ? scrollToSection(sectionId) : navigate(`/#${sectionId}`)),
@@ -699,7 +713,7 @@ export const App: React.FC = () => {
         onOpenBag={openBag}
         onShop={goShop}
       />
-      <MenuDrawer isOpen={isMenuOpen} onClose={() => setIsMenuOpen(false)} items={menuItems} activeKey={menuActiveKey} canSlug={FLAVORS[activeIndex % FLAVORS.length].id} />
+      <MenuDrawer isOpen={isMenuOpen} onClose={() => setIsMenuOpen(false)} items={menuItems} onContact={goToFooter} activeKey={menuActiveKey} canSlug={FLAVORS[activeIndex % FLAVORS.length].id} />
       <FlavorFinder isOpen={isFinderOpen} onClose={closeFinder} onRecommend={handleRecommend} />
 
       <CartDrawer isOpen={isCartOpen} onClose={closeBag} onNavigate={navigate} />
@@ -737,6 +751,10 @@ export const App: React.FC = () => {
       ) : route.type === 'PRIVACY' ? (
         <main id="main" className="page">
           <Suspense fallback={null}><PrivacyPage /></Suspense>
+        </main>
+      ) : route.type === 'RETURNS' ? (
+        <main id="main" className="page">
+          <Suspense fallback={null}><ReturnsPage /></Suspense>
         </main>
       ) : route.type === 'STORES' ? (
         <main id="main" className="page">

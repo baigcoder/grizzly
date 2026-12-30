@@ -1,4 +1,5 @@
 import React from 'react';
+import { HALAL_STATUS } from '../data/brand';
 import { HALAL_WORD_PATH, HALAL_WORD_VIEWBOX } from './halalMark';
 
 /** 24 short tick marks around the seal, as one path. */
@@ -32,7 +33,7 @@ export const HalalSeal: React.FC = () => (
       />
       <text className="halal-seal__latin" style={{ '--n': 4 } as React.CSSProperties} x="0" y="26" textAnchor="middle">HALAL</text>
     </svg>
-    <p className="halal-seal__caption">Halal certified</p>
+    <p className="halal-seal__caption">{HALAL_STATUS}</p>
   </div>
 );
 

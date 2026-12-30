@@ -22,6 +22,11 @@ const servePrerenderedRoutes = (): Plugin => ({
 });
 
 export default defineConfig({
+  // Where orders go (src/store/orders.ts). Empty: ordering is closed.
+  define: {
+    'process.env.ORDERS_URL': JSON.stringify(process.env.ORDERS_URL ?? ''),
+    'process.env.ORDERS_KEY': JSON.stringify(process.env.ORDERS_KEY ?? ''),
+  },
   plugins: [react(), servePrerenderedRoutes()],
   build: {
     rollupOptions: {

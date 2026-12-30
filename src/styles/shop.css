@@ -300,19 +300,28 @@
 }
 
 .pdp-panel__title {
-  font-size: var(--font-size-3xl);
+  font-size: min(var(--font-size-3xl), 11.7vw); /* "STRAWBERRY" fits a 320px phone */
   margin-bottom: var(--space-sm);
 }
 
 /* Every flavor under the name: small cans, the current one lit and underlined. */
 .flavor-row {
-  margin: 0 0 var(--space-lg) calc(-1 * var(--space-xs));
+  margin-block: 0 var(--space-lg);
+  margin-inline: calc(-1 * var(--space-xs)) 0;
 }
 
 .flavor-row__list {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 3.25rem));
+}
+
+/* small phones: the row runs a little past the text margins, so every can keeps a 44px touch target */
+@media (min-width: 356px) and (max-width: 389px) {
+  .flavor-row__list {
+    grid-template-columns: repeat(8, 44px);
+    margin-inline: calc((100% - 352px) / 2);
+  }
 }
 
 .flavor-row__link {
@@ -759,7 +768,7 @@
 .drawer__close {
   position: absolute;
   top: var(--space-md);
-  right: var(--space-md);
+  inset-inline-end: var(--space-md);
   display: grid;
   place-items: center;
   width: var(--control-size);

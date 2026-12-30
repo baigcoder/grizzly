@@ -102,8 +102,9 @@
   --font-weight-medium: 400;
   --font-weight-display: 900;
   /* (was 0.6667rem ≈ 10.7px: checkout field labels and pack sizes read too small; 11.5px is the floor for labels) */
-  --font-size-xs: 0.72rem;
-  --font-size-sm: var(--size-075);
+  /* (the pixel floors hold on phones, where 1rem is 14px: the same labels came out at 10 to 10.5px there) */
+  --font-size-xs: max(0.72rem, 11.5px);
+  --font-size-sm: max(var(--size-075), 12px);
   --font-size-md: var(--size-0875);
   --font-size-lg: var(--size-1);
   --font-size-xl: var(--size-1125);

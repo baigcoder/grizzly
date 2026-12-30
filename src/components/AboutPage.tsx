@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { ABOUT_PAGE, BRAND, BADGES, isTodo, publicText } from '../data/brand';
+import { ABOUT_PAGE, BRAND, BADGES, HALAL_STATUS, isTodo, publicText } from '../data/brand';
 import { BENEFITS } from '../data/benefits';
 import { PRODUCTS } from '../data/products';
 import { BenefitIcon } from './BenefitIcons';
@@ -91,7 +91,7 @@ export const AboutPage: React.FC<{ onNavigate: (url: string) => void }> = ({ onN
             </li>
           ))}
         </ul>
-        <p className="about-values__also">{['Halal certified', ...BADGES].join('. ')}.</p>
+        <p className="about-values__also">{[HALAL_STATUS, ...BADGES].join('. ')}.</p>
       </section>
 
       <section className="about-range" aria-labelledby="range-title">

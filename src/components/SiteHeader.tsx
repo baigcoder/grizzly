@@ -27,9 +27,9 @@ export const SiteHeader: React.FC<SiteHeaderProps> = React.memo(({ isMenuOpen, o
   const [bump, setBump] = useState(false);
   const previousCount = React.useRef(totalCount);
 
-  // Brief pulse on the bag when its count goes up.
+  // Brief pulse on the bag when its count goes up (a can on its way there pops the bag itself, as it lands).
   useEffect(() => {
-    if (totalCount > previousCount.current) {
+    if (totalCount > previousCount.current && !document.querySelector('.fly-can')) {
       setBump(true);
       const timer = window.setTimeout(() => setBump(false), 600);
       previousCount.current = totalCount;
@@ -53,15 +53,20 @@ export const SiteHeader: React.FC<SiteHeaderProps> = React.memo(({ isMenuOpen, o
           className={`sound-toggle ${isMuted ? '' : 'is-on'}`}
           onClick={() => audioManager.toggleMute()}
           aria-pressed={!isMuted}
-          aria-label={isMuted ? 'Sound off' : 'Sound on'}
+          aria-label="Sound"
         >
-          <span className="sound-toggle__label" aria-hidden="true">{isMuted ? 'OFF' : 'ON'}</span>
-          <span className="sound-toggle__bars" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
+          {/* a speaker: crossed out while silent, sending out waves while sound is on */}
+          <svg className="sound-toggle__icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 7.5h3L10 4v12l-4-3.5H3Z" />
+            {isMuted ? (
+              <path d="m13 7.5 5 5m0-5-5 5" />
+            ) : (
+              <>
+                <path className="sound-toggle__wave" d="M12.8 7.4a3.7 3.7 0 0 1 0 5.2" />
+                <path className="sound-toggle__wave" d="M15.2 5a7 7 0 0 1 0 10" />
+              </>
+            )}
+          </svg>
         </button>
 
         <button type="button" className="site-logo" onClick={onNavigateHome} aria-label={`${BRAND.name}, back to top`}>

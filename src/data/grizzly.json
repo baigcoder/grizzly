@@ -30,14 +30,11 @@
     },
     "siteUrl": "https://www.grizzlyenergy.pk",
     "siteUrlNote": "Taken from the label artwork (www.grizzlyenergy.pk). TODO: confirm the production domain; canonical URLs, the sitemap and structured data are built from it.",
-    "summary": "Grizzly Energy is a halal-certified energy drink made in Pakistan by Grizzly Energy Beverage Labs. Every 250 ml can is made with natural caffeine from green coffee beans, B vitamins, electrolytes from sea salt and added Zamzam water, with no artificial colors and no preservatives. It comes in eight flavors: Blue Raspberry, Mango Fuego, Watermelon, Strawberry Kiwi and Peach, plus the limited editions Blackout Berry, Falsa Frost and Cold Coffee (with milk). Its tagline is “Fuel your wild side”."
+    "summary": "Grizzly Energy is a halal energy drink made in Pakistan by Grizzly Energy Beverage Labs. Every 250 ml can is made with natural caffeine from green coffee beans, B vitamins, electrolytes from sea salt and added Zamzam water, with no artificial colors and no preservatives. It comes in eight flavors: Blue Raspberry, Mango Fuego, Watermelon, Strawberry Kiwi and Peach, plus the limited editions Blackout Berry, Falsa Frost and Cold Coffee (with milk). Its tagline is “Fuel your wild side”."
   },
   "unconfirmed": {
     "caffeine": "TODO: confirm caffeine per 250 ml can (artwork shows both 160 mg/100 ml and 40 mg/can)",
     "sugar": "TODO: confirm sugar per can (artwork shows a Zero sugar badge and 3.6 g sugars)",
-    "halalCertifier": "TODO: confirm halal certifier",
-    "halalLicence": "TODO: confirm halal licence number",
-    "zamzamSource": "TODO: confirm Zamzam water source and amount",
     "barcode": "TODO: confirm barcode (EAN-13)"
   },
   "benefits": [
@@ -663,17 +660,19 @@
       "edition": "Limited edition",
       "taste": "Cold coffee with milk and a smooth, creamy finish. Contains milk.",
       "description": "Limited edition cold coffee energy drink with milk, natural caffeine from green coffee beans, B vitamins (B3, B6, B12, biotin, B5) and electrolytes from sea salt. Made with added Zamzam water. Contains milk.",
-      "ingredients": "TODO: confirm Cold Coffee ingredients and nutrition (contains milk)"
+      "ingredients": "TODO: confirm Cold Coffee ingredients and nutrition (contains milk)",
+      "allergens": "Contains milk.",
+      "ownNutrition": "TODO: Cold Coffee is made with milk, so the shared nutrition table does not apply. Replace this with its own rows, in the same form as nutrition.rows"
     }
   ],
   "faq": [
     {
       "q": "What is Grizzly Energy?",
-      "a": "Grizzly Energy is a halal-certified energy drink made in Pakistan by Grizzly Energy Beverage Labs. Every 250 ml can is made with natural caffeine from green coffee beans, B vitamins, electrolytes from sea salt and added Zamzam water, with no artificial colors and no preservatives. It comes in eight flavors: Blue Raspberry, Mango Fuego, Watermelon, Strawberry Kiwi and Peach, plus the limited editions Blackout Berry, Falsa Frost and Cold Coffee (with milk). Its tagline is “Fuel your wild side”."
+      "a": "Grizzly Energy is a halal energy drink made in Pakistan by Grizzly Energy Beverage Labs. Every 250 ml can is made with natural caffeine from green coffee beans, B vitamins, electrolytes from sea salt and added Zamzam water, with no artificial colors and no preservatives. It comes in eight flavors: Blue Raspberry, Mango Fuego, Watermelon, Strawberry Kiwi and Peach, plus the limited editions Blackout Berry, Falsa Frost and Cold Coffee (with milk). Its tagline is “Fuel your wild side”."
     },
     {
       "q": "Is Grizzly Energy halal?",
-      "a": "Yes, Grizzly Energy is halal certified."
+      "a": "Yes, Grizzly Energy is made as a halal drink. The Halal and Zamzam page shows whether an independent certificate has been published."
     },
     {
       "q": "Does Grizzly Energy contain Zamzam water?",
@@ -783,11 +782,31 @@
     ]
   },
   "reviews": [],
+  "proof": {
+    "$comment": "The papers behind the claims. Copy each value exactly from the document. Files go in public/proof/ (PDF or image) and are written here as /proof/name.pdf. The site says 'halal certified' only once halal.certifier, halal.licence and halal.document are all filled in; until then it says 'halal'.",
+    "halal": {
+      "certifier": "TODO: name of the halal certification body",
+      "licence": "TODO: certificate or licence number",
+      "issued": "TODO: issue date",
+      "expires": "TODO: expiry date",
+      "document": "TODO: /proof/halal-certificate.pdf"
+    },
+    "zamzam": {
+      "source": "TODO: where the Zamzam water is obtained, from the source papers",
+      "amount": "TODO: Zamzam water per 250 ml can, in ml",
+      "supplier": "TODO: supplier or importer named on the papers",
+      "document": "TODO: /proof/zamzam-source.pdf"
+    },
+    "lab": {
+      "name": "TODO: laboratory or manufacturer that issued the nutrition sheet",
+      "report": "TODO: report number",
+      "tested": "TODO: test date",
+      "document": "TODO: /proof/lab-report.pdf"
+    }
+  },
   "halalPage": {
     "title": "Halal and Zamzam",
-    "intro": "Grizzly Energy is halal certified and made with added Zamzam water.",
-    "certificate": "TODO: upload halal certificate image, certifier name and licence number",
-    "zamzam": "TODO: confirm the Zamzam water source, how it is sourced and the amount per can",
+    "intro": "What we say about every can, and the papers behind it.",
     "process": "TODO: describe production and quality checks"
   },
   "aboutPage": {
@@ -815,9 +834,9 @@
     "endsAt": "TODO: limited edition end date (ISO 8601, e.g. 2026-12-31T23:59:00+05:00)"
   },
   "policies": {
-    "$comment": "TODO: delivery and returns wording is unconfirmed; the site shows a neutral 'details to follow' line until these are supplied.",
+    "$comment": "TODO: delivery and contact wording is unconfirmed (returns was confirmed by the owner on 2026-12-26; the full text is in returns.ts); the site shows a neutral 'details to follow' line until these are supplied.",
     "delivery": "TODO: delivery areas, times and fees",
-    "returns": "TODO: returns and refunds policy",
+    "returns": "Return unopened packs within 7 days of delivery. Damaged or wrong items are replaced or refunded.",
     "contact": "TODO: customer service email, phone and hours"
   }
 }

@@ -779,6 +779,7 @@
 }
 
 .site-footer__copyright {
+  text-align: center;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
@@ -803,7 +804,7 @@
   transition: opacity var(--motion-instant) var(--ease-out);
 }
 
-.site-footer__link:hover {
+a.site-footer__link:hover {
   opacity: var(--opacity-disabled);
 }
 
@@ -1309,6 +1310,17 @@
    (moments/zamzamLight.ts). */
 .benefit--zamzam {
   --color-accent: var(--color-zamzam-gold);
+}
+
+/* Amiri Bold cut down to the one word it draws (98 KB before, asked for ahead of the can itself). Another word needs a new
+   cut: python -m fontTools.subset node_modules/@fontsource/amiri/files/amiri-arabic-700-normal.woff2 --text="زمزم"
+   --layout-features='*' --flavor=woff2 --output-file=src/assets/fonts/amiri-zamzam-700.woff2 */
+@font-face {
+  font-family: 'Amiri';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/amiri-zamzam-700.woff2') format('woff2');
+  unicode-range: U+0632, U+0645;
 }
 
 /* the name is the chapter's hero: large, on its own line above the title */

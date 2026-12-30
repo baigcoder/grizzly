@@ -91,7 +91,7 @@ export const PackBuilder: React.FC<PackBuilderProps> = ({ onNavigate, show3d = f
     }
     setState('added');
     audioManager.play('open');
-    flyToBag(shownShot(mix[0].slug), event.currentTarget);
+    flyToBag(shownShot(mix[0].slug), event.currentTarget, `Mixed pack, ${pack.label}`);
     setSlots(Array(pack.count).fill(null));
   };
 

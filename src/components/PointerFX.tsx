@@ -96,10 +96,16 @@ export const PointerFX: React.FC<PointerFXProps> = React.memo(({ onTilt }) => {
     }
 
     // Phone tilt: where the browser exposes orientation without a permission prompt.
+    // How the phone is held as it arrives is neutral (it settles there again after a change of grip), so the can opens in
+    // the same light as on a desktop. Measured from a fixed 45 degrees, most grips swung the lamp far off to one side.
+    let neutral: { gamma: number; beta: number } | null = null;
     const onOrientation = (event: DeviceOrientationEvent) => {
       if (event.gamma === null || event.beta === null) return;
-      const x = Math.max(-1, Math.min(1, event.gamma / 30));
-      const y = Math.max(-1, Math.min(1, (event.beta - 45) / 30));
+      neutral ??= { gamma: event.gamma, beta: event.beta };
+      neutral.gamma += (event.gamma - neutral.gamma) * 0.004;
+      neutral.beta += (event.beta - neutral.beta) * 0.004;
+      const x = Math.max(-1, Math.min(1, (event.gamma - neutral.gamma) / 45));
+      const y = Math.max(-1, Math.min(1, (event.beta - neutral.beta) / 45));
       onTiltRef.current?.(x, y);
     };
     const needsPermission = typeof (DeviceOrientationEvent as unknown as { requestPermission?: unknown }).requestPermission === 'function';

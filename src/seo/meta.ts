@@ -6,8 +6,9 @@
  * only states what the visible page states: no prices (still placeholders), no caffeine or sugar
  * figures, no reviews, no addresses until they are confirmed.
  */
-import { ABOUT_PAGE, BRAND, GRIZZLY_FLAVORS, isTodo } from '../data/brand';
+import { ABOUT_PAGE, BRAND, GRIZZLY_FLAVORS, HALAL_STATUS, isTodo } from '../data/brand';
 import { PRIVACY } from '../data/privacy';
+import { RETURNS } from '../data/returns';
 import { FAQ_ITEMS } from '../data/faq';
 import { PRODUCTS, type Product } from '../data/products';
 
@@ -20,6 +21,7 @@ export type SeoRoute =
   | { type: 'ABOUT' }
   | { type: 'STORES' }
   | { type: 'PRIVACY' }
+  | { type: 'RETURNS' }
   | { type: 'CART' }
   | { type: 'CHECKOUT' }
   | { type: 'NOT_FOUND' }
@@ -67,7 +69,7 @@ export function productFacts(product: Product): Fact[] {
     row('Caffeine', nutrition('Caffeine')),
     row('Sugar', nutrition('of which sugars')),
     row('Ingredients', product.ingredients),
-    row('Halal status', 'Halal certified'),
+    row('Halal status', HALAL_STATUS),
     row('Zamzam water', 'Made with added Zamzam water'),
     row('Made in', product.origin.replace('Made in ', '')),
   ];
@@ -115,7 +117,7 @@ function productSchema(product: Product) {
     countryOfOrigin: { '@type': 'Country', name: 'Pakistan' },
     additionalProperty: [
       { '@type': 'PropertyValue', name: 'Net volume', value: product.volume },
-      { '@type': 'PropertyValue', name: 'Halal status', value: 'Halal certified' },
+      { '@type': 'PropertyValue', name: 'Halal status', value: HALAL_STATUS },
       { '@type': 'PropertyValue', name: 'Zamzam water', value: 'Made with added Zamzam water' },
     ],
   };
@@ -135,7 +137,7 @@ export function pageMeta(route: SeoRoute): PageMeta {
       return {
         path: '/',
         title: `${BRAND.name} – Halal energy drink made in Pakistan`,
-        description: `${BRAND.name} is a halal-certified energy drink made in Pakistan, with natural caffeine, B vitamins, electrolytes and added Zamzam water. Eight flavors.`,
+        description: `${BRAND.name} is a halal energy drink made in Pakistan, with natural caffeine, B vitamins, electrolytes and added Zamzam water. Eight flavors.`,
         image: imageFor(),
         noindex: false,
         jsonLd: [organization(), website(), faqSchema()],
@@ -161,7 +163,7 @@ export function pageMeta(route: SeoRoute): PageMeta {
       return {
         path: `/products/${product.slug}`,
         title: `${product.name} energy drink – ${BRAND.name}`,
-        description: `${product.name}: ${product.tagline} A ${LABEL}, halal certified, with Zamzam water. ${BRAND.origin}.`,
+        description: `${product.name}: ${product.tagline} A ${LABEL}, ${HALAL_STATUS.toLowerCase()}, with Zamzam water. ${BRAND.origin}.`,
         image: imageFor(product.slug),
         noindex: false,
         jsonLd: [
@@ -174,7 +176,7 @@ export function pageMeta(route: SeoRoute): PageMeta {
       return {
         path: '/halal-zamzam',
         title: `Halal and Zamzam – ${BRAND.name}`,
-        description: `${BRAND.name} is halal certified and made with added Zamzam water. What that means, and where the details will be published.`,
+        description: `The papers behind ${BRAND.name}: halal certificate, Zamzam water source and lab report, with what is published and what is still to come.`,
         image: imageFor(),
         noindex: false,
         jsonLd: [breadcrumb([{ name: 'Home', path: '/' }, { name: 'Halal and Zamzam', path: '/halal-zamzam' }])],
@@ -233,6 +235,15 @@ export function pageMeta(route: SeoRoute): PageMeta {
         noindex: false,
         jsonLd: [breadcrumb([{ name: 'Home', path: '/' }, { name: 'Privacy', path: '/privacy' }])],
       };
+    case 'RETURNS':
+      return {
+        path: '/returns',
+        title: `Returns policy – ${BRAND.name}`,
+        description: RETURNS.intro,
+        image: imageFor(),
+        noindex: false,
+        jsonLd: [breadcrumb([{ name: 'Home', path: '/' }, { name: 'Returns policy', path: '/returns' }])],
+      };
     case 'CART':
       return { path: '/cart', title: `Your bag – ${BRAND.name}`, description: `Review the cans in your ${BRAND.name} bag, change quantities or save flavors for later.`, image: imageFor(), noindex: true, jsonLd: [] };
     case 'CHECKOUT':
@@ -254,6 +265,7 @@ export function indexableRoutes(): SeoRoute[] {
     { type: 'ABOUT' },
     { type: 'STORES' },
     { type: 'PRIVACY' },
+    { type: 'RETURNS' },
   ];
 }
 

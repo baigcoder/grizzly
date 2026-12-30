@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-for (const path of ['/', '/products/peach', '/products/blackout-berry', '/checkout', '/mix', '/halal-zamzam', '/stores', '/cart', '/nope']) {
+for (const path of ['/', '/products/peach', '/products/blackout-berry', '/checkout', '/mix', '/halal-zamzam', '/stores', '/returns', '/cart', '/nope']) {
   test(`axe: ${path}`, async ({ page }) => {
     await page.goto(path);
     await ready(page);

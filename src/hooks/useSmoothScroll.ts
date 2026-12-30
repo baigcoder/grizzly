@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type Lenis from 'lenis';
 import type Snap from 'lenis/snap';
 import { swipeAxis } from './swipeAxis';
+import { glideCurve, notifyScroll, runScrollStep, setScrollStep } from './scrollClock';
 
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -66,15 +67,22 @@ function startTouchPaging(lenis: Lenis, pageSelector: string, lastPageSelector?:
   // the glide in flight: a swipe during it counts from where it is heading, so two quick swipes move two chapters
   let glideTarget = -1;
   let glideUntil = 0;
+  // the page's own speed under the finger (px/ms, signed), so the glide can take over from it
+  let speed = 0;
+  let lastY = 0;
+  let lastMoveAt = 0;
 
   const glideTo = (index: number) => {
-    const distance = Math.abs(tops[index] - lenis.animatedScroll);
+    const travel = tops[index] - lenis.animatedScroll;
+    const distance = Math.abs(travel);
     const chapter = Math.max(1, window.innerHeight);
     // quicker for the rest of a short way: 0.55 s for a nudge, the reference's 1.5 s for a whole chapter
     const duration = 0.55 + (PAGE_DURATION - 0.55) * Math.min(1, distance / chapter);
     glideTarget = index;
     glideUntil = performance.now() + duration * 1000;
-    lenis.scrollTo(tops[index], { duration, easing: easeOutCubic, force: true });
+    // a flick launches as the reference does; a slow drag carries on at the finger's pace and gathers speed from there
+    const launch = distance > 1 ? (speed * Math.sign(travel) * duration * 1000) / distance : 3;
+    lenis.scrollTo(tops[index], { duration, easing: glideCurve(launch), force: true });
   };
 
   const onStart = (event: TouchEvent) => {
@@ -88,6 +96,7 @@ function startTouchPaging(lenis: Lenis, pageSelector: string, lastPageSelector?:
     origin = lenis.animatedScroll;
     startX = event.touches[0].clientX;
     startY = event.touches[0].clientY;
+    speed = 0;
   };
 
   // capture: decides before Lenis's own handler. The page follows the finger at half its travel (capped at about half
@@ -101,11 +110,19 @@ function startTouchPaging(lenis: Lenis, pageSelector: string, lastPageSelector?:
       if (read) {
         axis = read === 'x' ? 1 : 2;
         startY = touch.clientY; // the page starts to follow from here, without a jump
+        lastY = startY;
+        lastMoveAt = event.timeStamp;
       } else if (event.cancelable) event.preventDefault(); // undecided: the browser must not start a scroll of its own
     }
     if (axis === 2) {
       if (event.cancelable) event.preventDefault();
       lenis.stop();
+      const elapsed = event.timeStamp - lastMoveAt;
+      if (elapsed > 0) {
+        speed += (((lastY - touch.clientY) * FOLLOW) / elapsed - speed) * Math.min(1, elapsed / 40); // steadied over ~40 ms
+        lastY = touch.clientY;
+        lastMoveAt = event.timeStamp;
+      }
       const reach = window.innerHeight * FOLLOW_REACH;
       const offset = Math.max(-reach, Math.min(reach, (startY - touch.clientY) * FOLLOW));
       lenis.scrollTo(origin + offset, { immediate: true, force: true });
@@ -126,6 +143,7 @@ function startTouchPaging(lenis: Lenis, pageSelector: string, lastPageSelector?:
     const delta = endY - startY;
     const target = Math.max(0, Math.min(tops.length - 1, Math.abs(delta) > PAGE_THRESHOLD ? anchor + (delta < 0 ? 1 : -1) : anchor));
     lenis.start();
+    if (event.timeStamp - lastMoveAt > 90) speed = 0; // the finger rested before it lifted
     glideTo(target);
   };
 
@@ -240,9 +258,20 @@ export function useSmoothScroll(
         },
       });
       lenisRef.current = lenis;
+      // the 3D scene may ask for this frame's scroll first (scrollClock.ts)
+      setScrollStep((time) => lenis.raf(time));
+      // Everything that follows the scroll is placed just before the page itself moves: moving the page makes the browser
+      // settle its styles, so values written first share that one pass, and written after it they cost a second one.
+      const engine = lenis as unknown as { setScroll: (scroll: number) => void };
+      const move = engine.setScroll.bind(lenis);
+      engine.setScroll = (scroll) => {
+        notifyScroll(scroll);
+        move(scroll);
+      };
+      lenis.on('scroll', (instance: Lenis) => notifyScroll(instance.scroll)); // native moves (keyboard, anchors)
       let frame = 0;
       const loop = (time: number) => {
-        lenis.raf(time);
+        runScrollStep(time);
         frame = requestAnimationFrame(loop);
       };
       frame = requestAnimationFrame(loop);
@@ -271,6 +300,10 @@ export function useSmoothScroll(
         let wrapping = false;
         let gliding = false;
         const root = document.documentElement;
+        // where the glide into the loop screen begins, measured again only when the page's length changes: reading it (even
+        // just window.innerHeight) on every scroll frame made the browser lay the page out twice per frame
+        let loopFrom = 0;
+        let loopLimit = -1;
         lenis.on('scroll', (instance: Lenis) => {
           if (wrapping || instance.direction !== 1 || instance.limit <= 0) return;
           // Into the loop screen, the page finishes the journey itself: one eased glide to the end while the footer
@@ -278,8 +311,11 @@ export function useSmoothScroll(
           // a scroll that stopped short of the very last pixel never wrapped, and the can hung over the footer.)
           const loop = document.getElementById('loop');
           if (!gliding && loop && instance.scroll < instance.limit - 2) {
-            const loopTop = loop.getBoundingClientRect().top + instance.scroll;
-            if (instance.scroll > loopTop - window.innerHeight * 0.75) {
+            if (loopLimit !== instance.limit) {
+              loopLimit = instance.limit;
+              loopFrom = loop.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.75;
+            }
+            if (instance.scroll > loopFrom) {
               gliding = true;
               root.dataset.looping = '';
               instance.scrollTo(instance.limit, { duration: LOOP_GLIDE, easing: easeInOutSine, lock: true, force: true });
@@ -299,6 +335,7 @@ export function useSmoothScroll(
       }
       cleanup = () => {
         cancelAnimationFrame(frame);
+        setScrollStep(null);
         stopPaging?.();
         snap?.destroy();
         lenis.destroy();
@@ -314,7 +351,9 @@ export function useSmoothScroll(
   /** Scrolls to an element, smoothly when Lenis is active. */
   const scrollToElement = (element: HTMLElement) => {
     if (lenisRef.current) {
-      lenisRef.current.scrollTo(element, { duration: 1.4 });
+      // The footer stops at the bottom of the screen: any further and the home page carries on into its loop, back to the top.
+      const offset = element.id === 'site-footer' ? Math.min(0, element.offsetHeight - window.innerHeight) : 0;
+      lenisRef.current.scrollTo(element, { duration: 1.4, offset });
     } else {
       element.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }

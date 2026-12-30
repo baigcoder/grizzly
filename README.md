@@ -249,7 +249,7 @@ tests/e2e/                 Playwright suite
 
 <br>
 
-- **Shop, product pages, bag, a 6 / 12 / 24 pack builder and checkout** all run client-side. Prices are placeholders and are marked on screen. **No payment provider is connected**: checkout validates and confirms without charging anything. Prices are always re-read from the data, so tampered storage cannot change them.
+- **Shop, product pages, bag, a 6 / 12 / 24 pack builder and checkout** all run client-side. Prices are placeholders and are marked on screen. **Ordering is closed until a database is connected** (see `docs/HANDOFF.md`); payment is cash on delivery. Prices are always re-read from the data, so tampered storage cannot change them.
 - **SEO.** Every route is prerendered with its own title, description, canonical URL, Open Graph image and JSON-LD (`WebSite`, `Organization`, `Product`, `ItemList`, `BreadcrumbList`, `FAQPage`), plus `robots.txt`, `sitemap.xml` and `llms.txt`. The home page reads fully without JavaScript.
 - **Deployment.** `npm run build` outputs a static `dist/`. [`public/_headers`](public/_headers) carries a strict CSP, COOP/CORP, frame denial and a Permissions-Policy that allows only the motion sensors the tilt needs. Netlify and Cloudflare Pages read it as-is. Add HSTS once HTTPS is live on the final domain.
 
@@ -292,7 +292,8 @@ Every brand fact lives in **[`src/data/grizzly.json`](src/data/grizzly.json)**, 
 - [ ] Halal certifier and licence number
 - [ ] Zamzam water source and amount
 - [ ] Barcode (EAN-13)
-- [ ] Prices, delivery, returns, contact details, company address, stores, social links
+- [ ] Order database (`supabase/migrations`, then `ORDERS_URL` and `ORDERS_KEY`)
+- [ ] Prices, delivery, contact details, company address, stores, social links
 - [ ] Production domain and host
 
 After editing the JSON, rebuild the labels and share images:

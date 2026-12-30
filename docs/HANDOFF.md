@@ -16,6 +16,32 @@ work stands, what is still wrong, and how to check your own changes.
 - Before the latest work went out: lint and types clean, 40 of 40 unit tests, 122 of 122
   browser tests. Afterwards, on the live site: 10 pages open, an unknown address gives the 404 page, no errors on home.
 
+**What changed on December 29 and 30 (published December 30)**
+
+- **Adding to the bag shows it.** A can flies from the tapped button to the header bag (0.6 s), the bag pops, and an
+  "Added to bag" card names the flavor and pack (`flyToBag.ts`). The product page adds at once; it used to wait 0.32 s,
+  and on phones the can started from a button that was off the screen. Reduced motion shows the card only.
+- **Phones light the cans like desktop.** They skipped the brushed-metal reflection, which made hard stripes and black
+  and white logo edges. Same material everywhere now (`canModel.ts`); lamps that are off are skipped to pay for it
+  (`liveLight.ts`).
+- **The cans move with the page.** Page and 3D scene share one clock (`scrollClock.ts`): in simulated swipes the cans
+  trailed the page by 75 to 122 px at worst, now 0. A swipe's glide starts at the finger's speed.
+- **Full audit: 14 pages, 7 widths, English and Urdu, every panel opened.** Fixed: the menu's Contact looped back to the
+  top of home; bag lines were pushed out of place by a hidden `<source>` tag; on 320 px phones the mix button went blank
+  after adding and "Strawberry" was cut off; the menu's can touched "Halal and Zamzam"; Urdu put full stops, numbers, the
+  close button and the nutrition columns on the wrong side. `tests/e2e/audit-fixes.spec.ts` keeps them fixed.
+- **www.grizzlyenergy.pk is plain text in the footer** until the domain works (it does not resolve). It is still the
+  address in the page metadata and sitemap.
+- **Speed.** The background fruit, bubbles and splash animated on every page, seen or not: paused where hidden, the shop
+  scrolls at 59 frames a second on a simulated budget phone (was 50 to 52). The Zamzam word's font is 1.7 KB (was 98).
+  Measured on the Intel chip of the laptop, 6x slower processor, 1.6 Mbps: home opens after 7 to 8 s on a first visit (loader gone at 9 to 10),
+  4 s on a repeat visit, and scrolls at about 38 to 50 frames a second. Normal phones and computers hold 59 to 60.
+- **Sound.** The four cues of the reference site (another can, the dive out of the hero, each benefit chapter, taps) were
+  measured there and made again in code at about the same length, pitch and loudness, at the same moments; no file of
+  theirs is used. The constant background hum and the whoosh between other chapters are gone, as the reference has
+  neither. Our own can opening and growl stay. Sound is still off until the visitor taps the speaker in the header.
+- **Small text and links on phones.** Nothing under 11.5 px; flavor links are 44 px wide on 360 px screens.
+
 **What changed on December 26, newest first**
 
 - **Can pictures and the About page.** The "lamp" strip laid over every can picture read as a grey line down the can:
@@ -86,7 +112,7 @@ then `node scripts/build-thumbs.mjs`.
 
 ## 3. Open issues, most important first
 
-Issues 3 to 10 were measured before the latest work and not measured again: check the numbers first.
+Issues 3 to 9 were measured before the latest work and not measured again: check the numbers first.
 
 | # | Issue | What is known | Where to start |
 |---|---|---|---|
@@ -98,17 +124,25 @@ Issues 3 to 10 were measured before the latest work and not measured again: chec
 | 6 | One 50 to 70 ms hitch between the flavor and first benefit chapters (section 2.6) | Not the 3D programs or textures: those counts do not change there | `scripts/qa/trace.mjs`, `scripts/qa/cold.mjs` |
 | 7 | Home still downloads 3.5 MB (phone) to 4.1 MB (desktop) | About 2.4 to 3 MB of it is can labels | `labelTextures.ts`, `streamLabels()` in `sceneManager.ts` |
 | 8 | The phone product page is 96 KB heavier than before | It shows all eight flavors as pictures | `ProductDetailPage.tsx`, flavor row |
-| 9 | Flavor links on the product page are 42 px wide on a 360 px screen (rule: 44) | Height is fine | `scripts/qa/audit.mjs` |
-| 10 | A can picture once showed its light before the can on the phone shop | Seen in one screenshot, never reproduced. The likely cause is fixed (`decoding="sync"` in `LitCan.tsx`) | Watch for it |
+| 9 | A can picture once showed its light before the can on the phone shop | Seen in one screenshot, never reproduced. The likely cause is fixed (`decoding="sync"` in `LitCan.tsx`) | Watch for it |
 
 ## 4. Waiting for the owner (do not invent these)
 
-- Checkout sends orders nowhere, and the newsletter form stores nothing. Both need a real service.
+- **Ordering is built but closed.** The owner said "not yet" to creating the database (2026-12-26). To open it: create a
+  Supabase project, run `supabase/migrations/`, set `ORDERS_URL` and `ORDERS_KEY` (publishable key) on the host, add the
+  project's address to `connect-src` in both `public/_headers` and `vercel.json`, and send one test order. Until then
+  checkout says ordering isn't open. Prices live in the site and in the `shop_config` row: change both.
+- The newsletter form stores nothing. It needs a real service.
 - Prices are placeholders, and the site says so on purpose.
 - www.grizzlyenergy.pk was not connected to any website, but the site names it as its main address.
 - **"Pure Zamzam" is now a public claim**, worded by the client. The source and the amount per can are still marked "to
   confirm" in `src/data/grizzly.json`. The can's label still says "Added Zamzam water", to match the printed can.
 - The Urdu words in the menu need a check by a native reader.
+- Urdu covers the menu, flavor names and a few headings only. Product, bag, checkout and reading pages are still English.
+- No contact email, phone or social links: the menu's Contact leads to a footer without any contact details.
+- The papers behind the claims go in `src/data/grizzly.json` → `proof` (files in `public/proof/`). The site says "halal",
+  not "halal certified", until the certifier, number and certificate are filled in. The printed can art still says certified.
+- Returns are 7 days, unopened (owner's choice). Not decided: who pays return postage, and how and when refunds are paid.
 - Missing: founder photo, halal certifier, full ingredient list, caffeine amount, list of stores.
 
 ## 5. Run it

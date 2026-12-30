@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { BRAND, NEWSLETTER_OFFER, STORES, isTodo } from '../data/brand';
+import { BRAND, HALAL_STATUS, NEWSLETTER_OFFER, STORES, isTodo } from '../data/brand';
 import { PRODUCTS } from '../data/products';
 import { ButtonLabel } from './ButtonLabel';
 import { CanShot } from './CanShot';
@@ -127,7 +127,7 @@ export const SiteFooter: React.FC<{ onNavigate?: (url: string) => void }> = Reac
       <p className="site-footer__wordmark display">{BRAND.wordmark.join(' ')}</p>
       <p className="site-footer__claim">{BRAND.claim.join(' ')}</p>
       <ul className="site-footer__trust">
-        <li>Halal certified</li>
+        <li>{HALAL_STATUS}</li>
         <li>{BRAND.origin}</li>
         <li>Cash on delivery</li>
       </ul>
@@ -151,8 +151,10 @@ export const SiteFooter: React.FC<{ onNavigate?: (url: string) => void }> = Reac
     <p className="site-footer__copyright">© 2026 {BRAND.name}. {BRAND.company.name}, {BRAND.origin.replace('Made in ', '')}.</p>
     <nav className="site-footer__bar" aria-label="Footer">
       {!isTodo(BRAND.social.tiktok) && <a className="button-outline" href={BRAND.social.tiktok} target="_blank" rel="noopener noreferrer">TikTok</a>}
-      <a className="site-footer__link" href={`https://${BRAND.company.website}`} target="_blank" rel="noopener noreferrer">{BRAND.company.website}</a>
+      {/* Text, not a link, until the domain is connected: it opened an error page (checked December 30, 2026). */}
+      <span className="site-footer__link">{BRAND.company.website}</span>
       {/* Legal notice and terms appear once their text is supplied (see grizzly.json TODO list). */}
+      <a className="site-footer__link" href="/returns">Returns policy</a>
       <a className="site-footer__link" href="/privacy">Privacy policy</a>
       {!isTodo(BRAND.social.instagram) && <a className="button-outline" href={BRAND.social.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>}
     </nav>

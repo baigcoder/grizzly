@@ -1,28 +1,29 @@
 // Web Audio sound design: everything is synthesised (no audio files), off until the visitor enables it.
 
-export type UiSound = 'change' | 'enter' | 'benefits' | 'click' | 'open' | 'growl' | 'add' | 'whoosh';
+export type UiSound = 'change' | 'enter' | 'benefits' | 'click' | 'open' | 'growl';
 
-type Tone = { type: OscillatorType; from: number; to: number; duration: number; gain: number; delay?: number };
+type Tone = { type: OscillatorType; from: number; to: number; duration: number; gain: number; delay?: number; attack?: number };
 
-/** Short tonal cues: quiet, metallic, tuned to sit together (A major). */
+/**
+ * The four cues of the reference site, measured there (length, loudness curve, pitch) and made again from scratch:
+ *   change    another can: a dry tick of about 40 ms, bright (2 to 3 kHz)
+ *   click     menu, questions: a dry tap with a low body
+ *   enter     leaving the hero: a deep thump that swells under the dive and rings out over two seconds; the loudest
+ *   benefits  into a benefit chapter: a soft, low swell
+ * The deep ones carry overtones above 120 Hz, because a phone's speaker plays nothing lower.
+ */
 const TONES: Partial<Record<UiSound, Tone[]>> = {
-  click: [{ type: 'triangle', from: 1400, to: 900, duration: 0.05, gain: 0.12 }],
-  change: [
-    { type: 'sine', from: 660, to: 880, duration: 0.18, gain: 0.08 },
-    { type: 'triangle', from: 1760, to: 2200, duration: 0.12, gain: 0.025, delay: 0.03 },
-  ],
+  click: [{ type: 'sine', from: 342, to: 250, duration: 0.045, gain: 0.26 }],
+  change: [{ type: 'triangle', from: 2050, to: 1650, duration: 0.035, gain: 0.2 }],
   enter: [
-    { type: 'sine', from: 880, to: 870, duration: 0.14, gain: 0.1 },
-    { type: 'sine', from: 1320, to: 1310, duration: 0.16, gain: 0.06, delay: 0.07 },
+    { type: 'sine', from: 66, to: 44, duration: 3.6, gain: 0.2, attack: 0.6 },
+    { type: 'sine', from: 132, to: 88, duration: 3, gain: 0.1, attack: 0.56 },
+    { type: 'triangle', from: 198, to: 140, duration: 2.2, gain: 0.04, attack: 0.5 },
   ],
   benefits: [
-    { type: 'sine', from: 330, to: 660, duration: 0.42, gain: 0.08 },
-    { type: 'triangle', from: 990, to: 1980, duration: 0.3, gain: 0.02, delay: 0.05 },
-  ],
-  add: [
-    { type: 'sine', from: 880, to: 880, duration: 0.12, gain: 0.09 },
-    { type: 'sine', from: 1108, to: 1108, duration: 0.14, gain: 0.08, delay: 0.06 },
-    { type: 'sine', from: 1320, to: 1320, duration: 0.3, gain: 0.07, delay: 0.12 },
+    { type: 'sine', from: 72, to: 62, duration: 2.2, gain: 0.035, attack: 0.42 },
+    { type: 'sine', from: 143, to: 128, duration: 2, gain: 0.03, attack: 0.4 },
+    { type: 'sine', from: 214, to: 203, duration: 1.8, gain: 0.02, attack: 0.36 },
   ],
 };
 
@@ -35,7 +36,6 @@ class AudioManager {
   private masterGain: GainNode | null = null;
   private reverbSend: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
-  private ambient: { gain: GainNode; nodes: AudioScheduledSourceNode[] } | null = null;
   private listeners: Set<(muted: boolean) => void> = new Set();
 
   constructor() {
@@ -109,7 +109,7 @@ class AudioManager {
   }
 
   private ready(): AudioContext | null {
-    if (this.muted || this.navLock) return null;
+    if (this.muted) return null;
     this.initContext();
     if (!this.ctx) return null;
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
@@ -148,7 +148,7 @@ class AudioManager {
       oscillator.frequency.setValueAtTime(voice.from, start);
       oscillator.frequency.exponentialRampToValueAtTime(voice.to, start + voice.duration);
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(voice.gain * volume, start + 0.008);
+      gain.gain.linearRampToValueAtTime(voice.gain * volume, start + (voice.attack ?? 0.004));
       gain.gain.exponentialRampToValueAtTime(0.0001, start + voice.duration);
       oscillator.connect(gain);
       this.route(gain, 0.8);
@@ -163,13 +163,13 @@ class AudioManager {
     const t = ctx.currentTime;
     try {
       switch (name) {
-        case 'whoosh':
-          this.noise(t, 0.42, 'bandpass', 380, 2600, 0.16 * volume, 1.4, 0.6);
-          break;
         case 'change':
-          // air moves as the ring turns, then the new can rings
-          this.noise(t, 0.38, 'bandpass', 420, 2400, 0.12 * volume, 1.2, 0.5);
-          this.tones(t + 0.12, TONES.change!, volume);
+          this.noise(t, 0.035, 'bandpass', 3200, 2000, 0.5 * volume, 1.6, 0.1);
+          this.tones(t, TONES.change!, volume);
+          break;
+        case 'click':
+          this.noise(t, 0.014, 'highpass', 4600, 3800, 0.12 * volume, 0.7, 0.05);
+          this.tones(t, TONES.click!, volume);
           break;
         case 'open':
           // tab crack, the hiss of gas, then fizz with random bead pops
@@ -235,86 +235,15 @@ class AudioManager {
     }
   }
 
-  /** Quiet low pad under the page while sound is on: two detuned voices, slow filter drift. */
-  private startAmbient() {
-    if (this.ambient || !this.ctx || !this.masterGain) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.05, t + 3);
-    const lowpass = ctx.createBiquadFilter();
-    lowpass.type = 'lowpass';
-    lowpass.frequency.value = 420;
-    lowpass.Q.value = 0.7;
-    const nodes: AudioScheduledSourceNode[] = [];
-    [55, 82.4, 110.3].forEach((frequency, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = i === 2 ? 'sine' : 'triangle';
-      osc.frequency.value = frequency;
-      osc.detune.value = (i - 1) * 7;
-      osc.connect(lowpass);
-      osc.start(t);
-      nodes.push(osc);
-    });
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.05;
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 180;
-    lfo.connect(lfoGain);
-    lfoGain.connect(lowpass.frequency);
-    lfo.start(t);
-    nodes.push(lfo);
-    // mountain air: very quiet band-passed noise, swelling slowly
-    if (this.noiseBuffer) {
-      const wind = ctx.createBufferSource();
-      wind.buffer = this.noiseBuffer;
-      wind.loop = true;
-      const band = ctx.createBiquadFilter();
-      band.type = 'bandpass';
-      band.frequency.value = 260;
-      band.Q.value = 0.5;
-      const windGain = ctx.createGain();
-      windGain.gain.value = 0.35;
-      const swell = ctx.createOscillator();
-      swell.frequency.value = 0.07;
-      const swellGain = ctx.createGain();
-      swellGain.gain.value = 0.25;
-      swell.connect(swellGain);
-      swellGain.connect(windGain.gain);
-      wind.connect(band);
-      band.connect(windGain);
-      windGain.connect(lowpass);
-      wind.start(t);
-      swell.start(t);
-      nodes.push(wind, swell);
-    }
-    lowpass.connect(gain);
-    this.route(gain, 0.5);
-    this.ambient = { gain, nodes };
-  }
-
-  private stopAmbient() {
-    if (!this.ambient || !this.ctx) return;
-    const { gain, nodes } = this.ambient;
-    const t = this.ctx.currentTime;
-    gain.gain.cancelScheduledValues(t);
-    gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-    nodes.forEach((node) => node.stop(t + 0.7));
-    this.ambient = null;
-  }
-
   public toggleMute(): boolean {
     this.muted = !this.muted;
     if (!this.muted) {
       this.initContext();
       if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       this.unlocked = true;
-      this.startAmbient();
-      this.play('enter');
-    } else {
-      this.stopAmbient();
+      this.play('click');
+    } else if (this.ctx) {
+      void this.ctx.suspend().catch(() => {}); // a tail still ringing stops at once
     }
     this.notify();
     return this.muted;
@@ -326,6 +255,11 @@ class AudioManager {
 
   public isUnlocked(): boolean {
     return this.unlocked;
+  }
+
+  /** A cue the scroll sets off: silent while a menu link or the rail is taking the page past several chapters. */
+  public playScroll(name: UiSound) {
+    if (!this.navLock) this.play(name);
   }
 
   public lockNav(durationMs = 1800) {

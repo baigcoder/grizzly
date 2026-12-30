@@ -612,7 +612,7 @@ export class PackDisplay {
       const shortMat = new THREE.MeshStandardMaterial({ map: shortPrint.texture, roughness: 0.46, metalness: 0 });
       longPrint.texture.userData.print = { canvas: longPrint.canvas, side: 'long', count };
       shortPrint.texture.userData.print = { canvas: shortPrint.canvas, side: 'short', count };
-      [board, kraft, longMat, shortMat].forEach(followStudio);
+      [board, kraft, longMat, shortMat].forEach((material) => followStudio(material));
       disposables.push(longPrint.texture, shortPrint.texture, board, kraft, longMat, shortMat);
 
       const blank = new THREE.Group();
@@ -660,7 +660,7 @@ export class PackDisplay {
       clipPrint.texture.offset.set(0.5, 0.5);
       const printMat = new THREE.MeshStandardMaterial({ map: clipPrint.texture, roughness: 0.55, metalness: 0 });
       const edgeMat = new THREE.MeshStandardMaterial({ color: 0x6f5639, roughness: 0.95, metalness: 0 });
-      [printMat, edgeMat].forEach(followStudio);
+      [printMat, edgeMat].forEach((material) => followStudio(material));
       disposables.push(clip.geometry, clipPrint.texture, printMat, edgeMat);
       const mesh = new THREE.Mesh(clip.geometry, [printMat, edgeMat]);
       root.add(mesh);

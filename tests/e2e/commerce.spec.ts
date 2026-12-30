@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { answerOrders, needsOpenOrdering } from './orders';
 
 /**
  * The commerce state machine beyond shop.spec.ts: totals and shipping maths against the data file, the
@@ -82,8 +83,9 @@ test('checkout: errors name each field, submit shows a busy state, confirmation 
     if (!url.startsWith(origin) && !url.startsWith('data:') && !url.startsWith('blob:')) external.push(`${request.method()} ${url}`);
   });
   await seedBag([{ productSlug: 'watermelon', packOptionId: 'pack-6', quantity: 1 }])(page);
+  const sent = await answerOrders(page);
   await page.goto('/checkout');
-  await expect(page.getByRole('heading', { level: 1, name: 'Checkout' })).toBeVisible();
+  await needsOpenOrdering(page);
 
   // Validation: summary alert lists every problem, each linked to its field, and takes focus.
   await page.getByLabel('Mobile number').fill('12345');
@@ -106,10 +108,10 @@ test('checkout: errors name each field, submit shows a busy state, confirmation 
   const heading = page.getByRole('heading', { name: 'Thank you, Ayesha' });
   await expect(heading).toBeVisible();
   await expect(heading).toBeFocused();
-  await expect(page.locator('.checkout__lead')).toContainText(/Reference GE-[A-Z0-9]{1,6}/);
+  await expect(page.locator('.checkout__lead')).toContainText('GE-7A3F9C');
   await expect(page.locator('.checkout__lead')).toContainText('cash on delivery');
   await expect(page.getByRole('button', { name: 'Bag, empty' })).toBeVisible();
-  // The summary shows what would have been ordered, the money, the details and the plain \"no order was sent\" notice.
+  // The summary shows what would have been ordered, the money, the details and that nothing was charged.
   const receipt = page.locator('.receipt');
   await expect(receipt).toContainText(`1 × Watermelon, 6 cans`);
   await expect(receipt).toContainText(rs(price('pack-6')));
@@ -117,6 +119,8 @@ test('checkout: errors name each field, submit shows a busy state, confirmation 
   await expect(receipt).toContainText('Ayesha Khan');
   await expect(receipt).toContainText('12 Canal View Road, Lahore, Punjab');
   await expect(receipt).toContainText('Cash on delivery');
-  await expect(page.getByRole('note').first()).toContainText('No order was sent.');
+  await expect(page.getByRole('note').first()).toContainText('We have your order.');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ name: 'Ayesha Khan', city: 'Lahore', total: price('pack-6') + commerce.deliveryFee, lines: [{ slug: 'watermelon', pack: 'pack-6', quantity: 1 }] });
   expect(external, 'requests that left the origin').toEqual([]);
 });

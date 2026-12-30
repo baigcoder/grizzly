@@ -42,6 +42,11 @@ body:has(.page-backdrop) .fallback-stage {
   display: contents;
 }
 
+/* browsers don't hide <source>: with the picture's own box gone it became an empty first cell in every grid */
+.can-shot source {
+  display: none;
+}
+
 /* its image in the polished floor */
 .lit-can--floor::after {
   content: '';
@@ -182,6 +187,7 @@ body:has(.page-backdrop) .fallback-stage {
 .site-menu__small {
   display: inline-flex;
   align-items: center;
+  min-width: 44px;
   min-height: 44px;
   color: var(--color-text-muted);
   font-size: var(--font-size-lg);
@@ -609,7 +615,33 @@ body:has(.site-menu:hover) .cursor-ring {
   fill: var(--color-zamzam-gold-light);
 }
 
-/* privacy: a heading beside its sentences, as a document */
+/* the details taken from each paper, and what is still missing */
+.proof {
+  display: grid;
+  width: 100%;
+  margin: var(--space-sm) 0 0;
+}
+
+.proof__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-xs) 0;
+  border-bottom: var(--border-hairline) solid var(--color-line-subtle);
+}
+
+.proof dt,
+.proof .is-pending {
+  color: var(--color-text-muted);
+}
+
+.proof dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* privacy and returns: a heading beside its sentences, as a document */
 .story--text {
   max-width: 66rem;
 }
@@ -1129,6 +1161,11 @@ body:has(.site-menu:hover) .cursor-ring {
     align-self: center;
   }
 
+  /* the can stands beside the short names: "Halal and Zamzam" runs across its column */
+  .site-menu__can {
+    padding-bottom: 34svh;
+  }
+
   .site-menu__link {
     min-height: clamp(44px, 8.4svh, 4.4rem);
     font-size: clamp(1.4rem, 6.4vw, 2.3rem);
@@ -1225,6 +1262,11 @@ body:has(.site-menu:hover) .cursor-ring {
 
   .builder__price {
     display: grid;
+  }
+
+  /* once added, "Added to bag" and "View bag" need the room; the price is on the size buttons */
+  .builder__footer:has(.is-success) .builder__price {
+    display: none;
   }
 
   .builder__footer .button-primary {

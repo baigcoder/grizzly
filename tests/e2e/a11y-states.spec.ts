@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { answerOrders, needsOpenOrdering } from './orders';
 
 /**
  * WCAG 2.2 AA through the states people actually reach: every home section, the open menu, the bag drawer, an
@@ -95,8 +96,10 @@ test('FAQ: an opened answer passes axe and exposes expanded state', async ({ pag
 test('checkout: error state and confirmation pass axe; each error is tied to its field', async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => window.localStorage.setItem('grizzly_cart_v2', JSON.stringify([{ productSlug: 'watermelon', packOptionId: 'pack-6', quantity: 1 }])));
+  await answerOrders(page);
   await page.goto('/checkout');
   await ready(page);
+  await needsOpenOrdering(page);
   await page.getByRole('button', { name: 'Place order' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await audit(page, 'checkout errors');

@@ -38,6 +38,8 @@ export interface Product {
   volume: string;
   /** May be a TODO string until confirmed. */
   ingredients: string;
+  /** Allergen statement, only for flavors that have one. */
+  allergens?: string;
   nutrition: { serving: string; rows: Array<[string, string]> };
   features: string[];
   textureUrl: string;
@@ -53,6 +55,14 @@ export const PACK_OPTIONS: PackOption[] = COMMERCE.packs.map((pack) => ({
   badge: 'badge' in pack ? (pack as { badge?: string }).badge : undefined,
   inStock: true, // TODO: stock per flavor (see grizzly.json → commerce.stock)
 }));
+
+/** The shared table, unless the flavor has its own recipe (`ownNutrition`): then its own rows, or all unconfirmed until supplied. */
+function nutritionRows(flavor: (typeof GRIZZLY_FLAVORS)[number]): Array<[string, string]> {
+  const shared = NUTRITION.rows as Array<[string, string]>;
+  if (!('ownNutrition' in flavor)) return shared;
+  const own = flavor.ownNutrition as unknown;
+  return Array.isArray(own) ? (own as Array<[string, string]>) : shared.map(([label]) => [label, 'TODO']);
+}
 
 export const PRODUCTS: Product[] = GRIZZLY_FLAVORS.map((flavor, index, all) => ({
   id: flavor.slug,
@@ -73,7 +83,8 @@ export const PRODUCTS: Product[] = GRIZZLY_FLAVORS.map((flavor, index, all) => (
   origin: BRAND.origin,
   volume: BRAND.volume,
   ingredients: flavor.ingredients,
-  nutrition: { serving: NUTRITION.serving, rows: NUTRITION.rows as Array<[string, string]> },
+  allergens: 'allergens' in flavor ? flavor.allergens : undefined,
+  nutrition: { serving: NUTRITION.serving, rows: nutritionRows(flavor) },
   features: GRIZZLY_BENEFITS.map((benefit) => benefit.title),
   textureUrl: `/textures/grizzly/${flavor.slug}.webp`,
   relatedSlugs: [1, 2, 3].map((step) => all[(index + step) % all.length].slug),

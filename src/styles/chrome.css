@@ -123,13 +123,13 @@ body:has(main.page) .site-header::before {
   background: var(--color-line-subtle);
 }
 
-/* The fill is the track's full length slid in from the left (a transform, so a scroll frame never re-lays out the
-   header or repaints); the clip hides what is still off the track but keeps the glow above and below. */
+/* The fill is the track's full length, scaled from the left: a transform alone, so a scroll frame neither lays the header
+   out nor repaints it (a clip that moved with the scroll repainted it every frame). It starts as a short stub. */
 .scroll-progress__fill {
-  transform: translateY(-50%) translateX(min(0px, calc((var(--progress) - 1) * 100% + var(--space-xl))));
+  transform: translateY(-50%) scaleX(calc(0.08 + 0.92 * var(--progress)));
+  transform-origin: 0 50%;
   background: linear-gradient(90deg, var(--color-white-a45), var(--color-text-primary));
   box-shadow: var(--shadow-glow);
-  clip-path: inset(-1rem 0 -1rem calc((1 - var(--progress)) * 100% - var(--space-xl)));
   will-change: transform;
 }
 
@@ -157,32 +157,25 @@ body:has(main.page) .site-header::before {
   opacity: var(--opacity-pressed);
 }
 
-.sound-toggle__bars {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-dot);
-  height: var(--space-xs);
+.sound-toggle__icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.sound-toggle__bars i {
-  width: var(--size-dot);
-  height: var(--size-dot);
-  border-radius: var(--radius-round);
-  background: currentColor;
-  transition: height var(--motion-instant) var(--ease-out);
+.sound-toggle__wave {
+  animation: sound-wave var(--motion-bars) var(--ease-in-out) infinite alternate;
 }
 
-.sound-toggle.is-on .sound-toggle__bars i {
-  animation: sound-bar var(--motion-bars) var(--ease-in-out) infinite alternate;
-}
+.sound-toggle__wave + .sound-toggle__wave { animation-delay: calc(var(--motion-bars) * -0.5); }
 
-.sound-toggle.is-on .sound-toggle__bars i:nth-child(2) { animation-delay: calc(var(--motion-bars) * -0.33); }
-.sound-toggle.is-on .sound-toggle__bars i:nth-child(3) { animation-delay: calc(var(--motion-bars) * -0.66); }
-.sound-toggle.is-on .sound-toggle__bars i:nth-child(4) { animation-delay: calc(var(--motion-bars) * -0.16); }
-
-@keyframes sound-bar {
-  from { height: var(--size-bar); }
-  to { height: var(--space-xs); }
+@keyframes sound-wave {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
 }
 
 /* Logo */
@@ -349,11 +342,10 @@ body:has(main.page) .site-header::before {
 
 /* ---------- Menu panel ---------- */
 
-/* Reduced motion: the sound bars hold a still "on" shape: the state is still readable without movement. */
+/* Reduced motion: the speaker's waves hold still: the state is still readable without movement. */
 @media (prefers-reduced-motion: reduce) {
-  .sound-toggle.is-on .sound-toggle__bars i {
+  .sound-toggle__wave {
     animation: none;
-    height: var(--space-3xs);
   }
 }
 

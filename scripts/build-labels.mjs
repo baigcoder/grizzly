@@ -354,7 +354,7 @@ async function drawLabel({ data, flavor, frontSrc }) {
     text('حلال', x + 70, hy + 2, "700 34px 'Geist'", WHITE, 'center');
     text('HALAL', x + 70, hy + 34, "700 16px 'Geist'", WHITE, 'center');
     text('HALAL CERTIFIED', x + 70, hy + 84, "700 16px 'Geist'", WHITE, 'center');
-    if (!isTodo(data.unconfirmed.halalCertifier)) text(data.unconfirmed.halalCertifier, x + 70, hy + 106, "400 14px 'Geist'", MUTED, 'center');
+    if (!isTodo(data.proof.halal.certifier)) text(data.proof.halal.certifier, x + 70, hy + 106, "400 14px 'Geist'", MUTED, 'center');
     icon('recycle', x + 210, hy - 6, 50, WHITE);
     text('PLEASE', x + 210, hy + 50, "700 15px 'Geist'", WHITE, 'center');
     text('RECYCLE', x + 210, hy + 70, "700 15px 'Geist'", WHITE, 'center');

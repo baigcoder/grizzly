@@ -6,7 +6,7 @@ test.use({ javaScriptEnabled: false });
 test('home page is crawlable without JavaScript: h1, answer paragraph, range links, FAQ, JSON-LD', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Grizzly Energy');
-  await expect(page.getByText('halal-certified energy drink made in Pakistan').first()).toBeVisible();
+  await expect(page.getByText('halal energy drink made in Pakistan').first()).toBeVisible();
   await expect(page.getByRole('link', { name: /Blue Raspberry/ }).first()).toHaveAttribute('href', '/products/blue-raspberry');
   await expect(page.getByRole('heading', { name: 'What is Grizzly Energy?' })).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/$/);

@@ -34,7 +34,7 @@ export const STRINGS = {
   backHome: { en: 'Back to the range', ur: 'ذائقوں پر واپس جائیں' },
   shopTheRange: { en: 'Shop the range', ur: 'رینج خریدیں' },
   shopTitle: { en: 'Shop Grizzly Energy', ur: 'گرزلی انرجی خریدیں' },
-  claims: { en: 'Eight flavors · Halal certified · Made in Pakistan', ur: 'آٹھ ذائقے · حلال سرٹیفائیڈ · پاکستان میں تیار' },
+  claims: { en: 'Eight flavors · Halal · Made in Pakistan', ur: 'آٹھ ذائقے · حلال · پاکستان میں تیار' },
   mixOwn: { en: 'Mix your own pack', ur: 'اپنا پیک خود بنائیں' },
 } as const;
 

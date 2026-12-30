@@ -37,7 +37,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ onNavigate }) => {
     setResult({ slug: product.slug, ok });
     if (!ok) return;
     audioManager.play('open');
-    flyToBag(shownShot(product.slug), button);
+    flyToBag(shownShot(product.slug), button, `${product.name}, ${product.packOptions[0].label}`);
   };
 
   return (

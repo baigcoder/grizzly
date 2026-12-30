@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { answerOrders, needsOpenOrdering } from './orders';
 
 async function waitForLoader(page: Page) {
   await expect(page.getByRole('progressbar', { name: 'Loading Grizzly Energy' })).toBeHidden({ timeout: 30_000 });
@@ -68,7 +69,8 @@ test('checkout validates, then reaches the confirmation screen', async ({ page }
 
   await page.goto('/checkout');
   await waitForLoader(page);
-  await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
+  await needsOpenOrdering(page);
+  await answerOrders(page);
   await expect(page.getByRole('radio', { name: /Cash on delivery/ })).toBeChecked();
 
   await page.getByRole('button', { name: 'Place order' }).click();
@@ -82,7 +84,7 @@ test('checkout validates, then reaches the confirmation screen', async ({ page }
   await page.getByRole('button', { name: 'Place order' }).click();
 
   await expect(page.getByRole('heading', { name: 'Thank you, Ayesha' })).toBeVisible();
-  await expect(page.getByText('No order was sent.')).toBeVisible();
+  await expect(page.getByText('We have your order.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Bag, empty' })).toBeVisible();
 });
 

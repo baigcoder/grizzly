@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { COMMERCE } from '../data/brand';
 import { PLACEHOLDER_PRICING, formatPrice } from '../data/products';
+import { ORDERS_OPEN, placeOrder, type OrderFailure } from '../store/orders';
 import { useCart } from '../store/cart';
 import { CartContents } from './CartContents';
 import { ButtonLabel } from './ButtonLabel';
@@ -36,15 +37,30 @@ function validate(values: Values): Partial<Record<Field, string>> {
   return errors;
 }
 
+const FAILURES: Record<OrderFailure, string> = {
+  offline: 'Your order did not go through: the connection failed. Your bag and details are still here, so check your internet and try again.',
+  'price-changed': 'Prices have changed since this page opened, so your order was not placed. Reload the page to see the new total.',
+  'too-many-orders': 'Several orders were just placed with this mobile number. Wait an hour, then try again.',
+  'already-placed': 'Your first try did reach us, so we did not place a second order. Anything you changed after that try is not included.',
+  rejected: 'Your order was not placed: some details could not be accepted. Check your name, number and address, then try again.',
+};
+
 /**
- * Checkout: contact, address, delivery and payment (cash on delivery). No order
- * backend or payment provider is connected; the confirmation says so plainly.
+ * Checkout: contact, address, delivery and payment (cash on delivery). The order is saved by store/orders.ts; the bag is
+ * emptied and "received" is shown only once the server has answered with a reference.
  */
 export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
-  const { items, totals, clearCart } = useCart();
+  const { items, totals, promo, clearCart } = useCart();
   const [values, setValues] = useState<Values>({ name: '', phone: '', email: '', address: '', city: '', province: '', postcode: '', notes: '', payment: 'cod' });
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [status, setStatus] = useState<'editing' | 'submitting' | 'confirmed'>('editing');
+  const [failure, setFailure] = useState<OrderFailure | null>(null);
+  /** The same id for every try of this checkout: a retry after a lost answer never makes a second order. */
+  const requestId = useRef('');
+  const failureRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (failure) failureRef.current?.focus();
+  }, [failure]);
   /** Everything the confirmation shows is captured at submit, before the bag is cleared. */
   const [confirmation, setConfirmation] = useState<{
     reference: string;
@@ -67,8 +83,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
     if (field in errors) setErrors((previous) => ({ ...previous, [field]: undefined }));
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (status === 'submitting') return;
+    setFailure(null);
     const found = validate(values);
     setErrors(found);
     if (Object.keys(found).length > 0) {
@@ -76,25 +94,30 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
       return;
     }
     setStatus('submitting');
-    window.setTimeout(() => {
-      const address = [values.address.trim(), values.city.trim(), values.province, values.postcode.trim()].filter(Boolean).join(', ');
-      setConfirmation({
-        reference: `GE-${Date.now().toString(36).toUpperCase().slice(-6)}`,
-        name: values.name.trim().split(' ')[0],
-        total: totals.total,
-        lines: items.map((item) => ({ id: item.id, label: `${item.productName}, ${item.packLabel}`, quantity: item.quantity, amount: item.price * item.quantity })),
-        totals: { subtotal: totals.subtotal, discount: totals.discount, delivery: totals.delivery, total: totals.total },
-        details: [
-          ['Name', values.name.trim()],
-          ['Mobile', values.phone.trim()],
-          ['Deliver to', address],
-          ['Payment', 'Cash on delivery'],
-        ],
-      });
-      clearCart();
-      setStatus('confirmed');
-      window.scrollTo({ top: 0 });
-    }, 700);
+    requestId.current ||= crypto.randomUUID();
+    const result = await placeOrder({ requestId: requestId.current, values, items, total: totals.total, promo: promo?.code });
+    if (!result.ok) {
+      setStatus('editing');
+      setFailure(result.reason);
+      return;
+    }
+    const address = [values.address.trim(), values.city.trim(), values.province, values.postcode.trim()].filter(Boolean).join(', ');
+    setConfirmation({
+      reference: result.reference,
+      name: values.name.trim().split(' ')[0],
+      total: totals.total,
+      lines: items.map((item) => ({ id: item.id, label: `${item.productName}, ${item.packLabel}`, quantity: item.quantity, amount: item.price * item.quantity })),
+      totals: { subtotal: totals.subtotal, discount: totals.discount, delivery: totals.delivery, total: totals.total },
+      details: [
+        ['Name', values.name.trim()],
+        ['Mobile', values.phone.trim()],
+        ['Deliver to', address],
+        ['Payment', 'Cash on delivery'],
+      ],
+    });
+    clearCart();
+    setStatus('confirmed');
+    window.scrollTo({ top: 0 });
   };
 
   if (status === 'confirmed' && confirmation) {
@@ -102,11 +125,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
       <section className="checkout checkout--done" aria-labelledby="confirm-title">
         <h1 id="confirm-title" ref={confirmRef} className="display checkout__title" tabIndex={-1}>Thank you, {confirmation.name}</h1>
         <p className="checkout__notice checkout__notice--strong" role="note">
-          <strong>No order was sent.</strong> This is a preview store: nothing was placed with a delivery service, nothing was charged and
-          nothing will be delivered. Online ordering opens soon.
+          <strong>We have your order.</strong> Nothing has been charged: you pay in cash on delivery.
+          {PLACEHOLDER_PRICING && ' Our prices are not final yet, so we will agree the price with you before anything is sent.'}
         </p>
         <p className="checkout__lead">
-          Your order details are ready. Reference <strong>{confirmation.reference}</strong>, total {formatPrice(confirmation.total)}, cash on delivery.
+          Keep your reference: <strong>{confirmation.reference}</strong>, total {formatPrice(confirmation.total)}, cash on delivery.
         </p>
 
         <div className="receipt">
@@ -154,6 +177,29 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
     );
   }
 
+  // No database connected yet: say so, and do not ask for anyone's address.
+  if (!ORDERS_OPEN) {
+    return (
+      <section className="checkout" aria-labelledby="checkout-title">
+        <h1 id="checkout-title" className="display checkout__title">Checkout</h1>
+        <div className="checkout__layout">
+          <div className="checkout__form">
+            <p className="checkout__notice checkout__notice--strong" role="note">
+              <strong>Online ordering isn’t open yet.</strong> Nothing can be ordered or charged today. Your bag is saved in this browser for when we open.
+            </p>
+            <a className="button-primary" href="/shop" onClick={(event) => { event.preventDefault(); onNavigate('/shop'); }}>
+              <ButtonLabel>Back to the shop</ButtonLabel>
+            </a>
+            <p className="checkout__fine">When we open, you pay in cash on delivery. Read our <a href="/returns">returns policy</a>.</p>
+          </div>
+          <aside className="checkout__summary" aria-label="Order summary">
+            <CartContents headingId="checkout-summary-title" onNavigate={onNavigate} readOnly />
+          </aside>
+        </div>
+      </section>
+    );
+  }
+
   const errorList = (Object.keys(errors) as Field[]).filter((field) => errors[field]);
   const field = (name: Field, input: React.ReactNode, hint?: string) => (
     <div className={`field field--stacked ${errors[name] ? 'is-invalid' : ''}`}>
@@ -171,7 +217,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
       <h1 id="checkout-title" className="display checkout__title">Checkout</h1>
 
       <div className="checkout__layout">
-        <form className="checkout__form" onSubmit={submit} noValidate>
+        <form className="checkout__form" onSubmit={(event) => void submit(event)} noValidate>
+          {failure && (
+            <div ref={failureRef} className="checkout__errors" role="alert" tabIndex={-1}>
+              <p>{FAILURES[failure]}</p>
+            </div>
+          )}
           {errorList.length > 0 && (
             <div ref={summaryRef} className="checkout__errors" role="alert" tabIndex={-1}>
               <p>Fix {errorList.length === 1 ? 'this' : `these ${errorList.length}`} to continue:</p>
@@ -222,7 +273,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigate }) => {
           <button type="submit" className="button-primary button-primary--block" disabled={status === 'submitting'} aria-busy={status === 'submitting'}>
             <ButtonLabel>{status === 'submitting' ? 'Placing order…' : 'Place order'}</ButtonLabel>
           </button>
-          <p className="checkout__fine">Delivery areas and times are being finalised.</p>
+          <p className="checkout__fine">
+            Delivery areas and times are being finalised. We keep your details only to handle this order: see our{' '}
+            <a href="/privacy">privacy policy</a> and <a href="/returns">returns policy</a>.
+          </p>
         </form>
 
         <aside className="checkout__summary" aria-label="Order summary">

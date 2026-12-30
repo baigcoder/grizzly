@@ -1,7 +1,8 @@
 /** robots.txt, sitemap.xml and llms.txt, generated from the same data as the pages. */
-import { BADGES, BRAND, GRIZZLY_BENEFITS, isTodo } from '../data/brand';
+import { BADGES, BRAND, GRIZZLY_BENEFITS, HALAL_CERTIFIED, HALAL_STATUS, POLICIES, isTodo } from '../data/brand';
 import { FAQ_ITEMS } from '../data/faq';
 import { PRODUCTS } from '../data/products';
+import { ORDERS_OPEN } from '../store/orders';
 import { SITE_URL, absoluteUrl, indexableRoutes, pageMeta, productFacts } from './meta';
 
 export function robotsTxt(): string {
@@ -22,11 +23,13 @@ export function llmsTxt(): string {
   lines.push('## Key facts', '');
   lines.push(`- Brand: ${BRAND.name}, tagline "${BRAND.tagline}".`);
   lines.push(`- Product: ${BRAND.productType.toLowerCase()}, ${BRAND.volume} cans, ${PRODUCTS.length} flavors.`);
-  lines.push('- Halal certified. Made with added Zamzam water.');
+  lines.push(`- ${HALAL_STATUS}${HALAL_CERTIFIED ? '' : ' (no independent certificate published yet)'}. Made with added Zamzam water.`);
   lines.push(`- ${BRAND.origin}, by ${BRAND.company.name}.`);
   lines.push(`- ${BADGES.join('. ')}.`);
   lines.push(`- Not recommended for children, pregnant or nursing women.`);
-  lines.push('- Payment: cash on delivery (card payment coming soon). Delivery terms, returns, caffeine and sugar per can, full ingredients and the halal certifier are being confirmed and are not yet published.');
+  lines.push(`- Online ordering is ${ORDERS_OPEN ? 'open' : 'not open yet'}.`);
+  lines.push('- Payment: cash on delivery (card payment coming soon). Delivery terms, caffeine and sugar per can and full ingredients are being confirmed and are not yet published.');
+  lines.push(`- Returns: ${POLICIES.returns}`);
   lines.push('', '## Flavors', '');
   PRODUCTS.forEach((product) => lines.push(`- [${product.name}](${absoluteUrl(`/products/${product.slug}`)}): ${product.tagline}${product.edition ? ` (${product.edition})` : ''}`));
   lines.push('', '## What is in every can', '');

@@ -8,7 +8,7 @@ import {
   type PackOption,
 } from '../data/products';
 import { BENEFITS } from '../data/benefits';
-import { BRAND, POLICIES, REVIEWS, confirmed, isTodo, publicText } from '../data/brand';
+import { BRAND, HALAL_STATUS, POLICIES, REVIEWS, isTodo, publicText } from '../data/brand';
 import { productFacts } from '../seo/meta';
 import { useCart } from '../store/cart';
 import { audioManager } from '../audio/audioManager';
@@ -50,6 +50,7 @@ function glideToTop(duration: number): () => void {
   return stop;
 }
 import { InfoDrawer } from './InfoDrawer';
+import { NutritionPanel } from './NutritionPanel';
 import { LimitedCountdown } from './LimitedCountdown';
 import { sharePoster, type ShareOutcome } from './sharePoster';
 import { CanShot } from './CanShot';
@@ -66,11 +67,10 @@ interface ProductDetailPageProps {
   isWebglAvailable: boolean;
 }
 
-type AddState = 'idle' | 'adding' | 'added' | 'error';
+type AddState = 'idle' | 'added' | 'error';
 
 const ADD_LABEL: Record<AddState, string> = {
   idle: 'Add to bag',
-  adding: 'Adding…',
   added: 'Added to bag',
   error: 'Add to bag',
 };
@@ -86,7 +86,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
   const [message, setMessage] = useState('');
   const [infoOpen, setInfoOpen] = useState(false);
   const [shareState, setShareState] = useState<ShareOutcome | 'working' | 'idle'>('idle');
-  const timers = useRef<number[]>([]);
+  const idleTimer = useRef(0);
+  const lastAdd = useRef(-Infinity);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   // The sticky buy bar shows only once the main Add to bag button has scrolled up out of view, so it never covers
   // the pack sizes and price it repeats. An IntersectionObserver whose area runs far below the screen reports it
@@ -104,7 +105,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
   }, [slug]);
   const packGroupId = useId();
 
-  useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), []);
+  useEffect(() => () => window.clearTimeout(idleTimer.current), []);
 
   // Another flavor keeps the pack and quantity already chosen; only the last add's message goes.
   useEffect(() => {
@@ -149,29 +150,27 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
   const related = getRelatedProducts(product.slug);
   const lineTotal = pack.price * quantity;
 
-  const handleAdd = () => {
-    if (addState === 'adding') return;
-    setAddState('adding');
-    setMessage('');
-    timers.current.push(
-      window.setTimeout(() => {
-        const result = addItem(product, pack.id, quantity);
-        if (!result.ok) {
-          setAddState('error');
-          setMessage(
-            result.reason === 'line-full'
-              ? 'You already have the maximum of this pack in your bag.'
-              : 'This pack size is unavailable right now. Choose another size.'
-          );
-          return;
-        }
-        audioManager.play('open');
-        setAddState('added');
-        setMessage(`${product.name}, ${pack.label} × ${quantity} added to your bag.`);
-        if (addButtonRef.current) flyToBag(shownShot(product.slug), addButtonRef.current);
-        timers.current.push(window.setTimeout(() => setAddState('idle'), 2200));
-      }, 320)
-    );
+  const handleAdd = (event: React.MouseEvent<HTMLButtonElement>) => {
+    // a double tap is one add
+    if (event.timeStamp - lastAdd.current < 320) return;
+    lastAdd.current = event.timeStamp;
+    window.clearTimeout(idleTimer.current);
+    const result = addItem(product, pack.id, quantity);
+    if (!result.ok) {
+      setAddState('error');
+      setMessage(
+        result.reason === 'line-full'
+          ? 'You already have the maximum of this pack in your bag.'
+          : 'This pack size is unavailable right now. Choose another size.'
+      );
+      return;
+    }
+    audioManager.play('open');
+    setAddState('added');
+    setMessage(`${product.name}, ${pack.label} × ${quantity} added to your bag.`);
+    // from the button that was tapped: on phones that is usually the bar at the bottom
+    flyToBag(shownShot(product.slug), event.currentTarget, `${product.name}, ${pack.label} × ${quantity}`);
+    idleTimer.current = window.setTimeout(() => setAddState('idle'), 2200);
   };
 
   return (
@@ -203,10 +202,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
           <LimitedCountdown slug={product.slug} />
           <p className="pdp-panel__tagline">{product.tagline}</p>
 
-          <ul className="trust-badges" aria-label="Certifications">
+          <ul className="trust-badges" aria-label="Halal and Zamzam">
             <li className="trust-badge">
               <span className="trust-badge__icon" aria-hidden="true">حلال</span>
-              <span>Halal certified</span>
+              <span>{HALAL_STATUS}</span>
             </li>
             <li className="trust-badge">
               <span className="trust-badge__icon" aria-hidden="true"><BenefitIcon type="zamzam" size={16} /></span>
@@ -254,9 +253,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
             <button
               ref={addButtonRef}
               type="button"
-              className={`button-primary button-primary--block pdp-buy__add ${addState === 'added' ? 'is-success' : ''} ${addState === 'adding' ? 'is-loading' : ''}`}
+              className={`button-primary button-primary--block pdp-buy__add ${addState === 'added' ? 'is-success' : ''}`}
               onClick={handleAdd}
-              aria-busy={addState === 'adding'}
               aria-describedby="pdp-status"
             >
               <ButtonLabel>{ADD_LABEL[addState]}</ButtonLabel>
@@ -346,6 +344,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
               <div className="trust-card">
                 <h3>Returns</h3>
                 <p>{POLICIES.returns}</p>
+                <a className="button-outline" href="/returns" onClick={(event) => { event.preventDefault(); onNavigate('/returns'); }}>Full returns policy</a>
               </div>
             )}
             <div className="trust-card">
@@ -411,29 +410,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
         </div>
         <button
           type="button"
-          className={`button-primary ${addState === 'added' ? 'is-success' : ''} ${addState === 'adding' ? 'is-loading' : ''}`}
+          className={`button-primary ${addState === 'added' ? 'is-success' : ''}`}
           onClick={handleAdd}
           tabIndex={showBuyBar ? 0 : -1}
-          aria-busy={addState === 'adding'}
         >
           <ButtonLabel>{ADD_LABEL[addState]}</ButtonLabel>
         </button>
       </div>
 
       <InfoDrawer isOpen={infoOpen} onClose={() => setInfoOpen(false)} title={`${product.name}: nutrition and ingredients`}>
-        <h3 className="field-legend">Ingredients</h3>
-        <p className="pdp-inside__text">{confirmed(product.ingredients, 'The full ingredient list will be added here soon.')}</p>
-        <table className="nutrition">
-          <caption className="field-legend">Nutrition, {product.nutrition.serving.toLowerCase()}</caption>
-          <tbody>
-            {product.nutrition.rows.map(([label, value]) => (
-              <tr key={label}>
-                <th scope="row">{label}</th>
-                <td>{value === 'TODO' ? 'To be confirmed' : value}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <NutritionPanel product={product} />
         <ul className="pdp-features">
           {product.features.map((feature) => (
             <li key={feature}>{feature}</li>

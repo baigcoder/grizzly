@@ -29,7 +29,7 @@ test.describe('without JavaScript (what a crawler or an LLM fetch receives)', ()
   test('home: direct answer first, then every common question answered', async ({ page }) => {
     await page.goto('/');
     const first = await page.locator('main p, #root p').first().textContent();
-    expect(first).toContain('halal-certified energy drink made in Pakistan');
+    expect(first).toContain('halal energy drink made in Pakistan');
     for (const question of QUESTIONS) await expect(page.getByRole('heading', { name: question }), question).toBeVisible();
     await expect(page.getByText('Cash on delivery').first()).toBeVisible();
     await expect(page.getByText('Each can is 250 ml.').first()).toBeVisible();
@@ -41,7 +41,7 @@ test.describe('without JavaScript (what a crawler or an LLM fetch receives)', ()
       const facts = await page.locator('main dl').first().innerText();
       for (const label of ['Size', 'Type', 'Flavor', 'Calories', 'Caffeine', 'Sugar', 'Ingredients', 'Halal status', 'Zamzam water', 'Made in']) expect(facts, label).toContain(label);
       expect(facts).toContain('250 ml');
-      expect(facts).toContain('Halal certified');
+      expect(facts).toMatch(/Halal status\s*\n?\s*Halal\s/);
       expect(facts).toContain('Pakistan');
       // Unknown values are stated as unknown, never invented or left blank.
       expect(facts).toMatch(/Caffeine\s*\n?\s*To be confirmed/);

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { audioManager } from '../audio/audioManager';
 import { useLocale, type StringKey } from '../locale';
 import { LitCan } from './LitCan';
 
@@ -13,6 +14,8 @@ export interface MenuItem {
 interface MenuDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Contact scrolls to the footer. */
+  onContact: () => void;
   items: MenuItem[];
   /** The item for where the visitor is now (route or home section): marked, and announced as the current location. */
   activeKey?: string;
@@ -25,7 +28,7 @@ interface MenuDrawerProps {
  * the language switch under a hairline. A panel under the MENU button on wide screens, the whole screen under the header
  * on phones. Escape or a click outside closes it; focus moves in on open and returns on close.
  */
-export const MenuDrawer: React.FC<MenuDrawerProps> = ({ isOpen, onClose, items, activeKey, canSlug }) => {
+export const MenuDrawer: React.FC<MenuDrawerProps> = ({ isOpen, onClose, onContact, items, activeKey, canSlug }) => {
   const panelRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -68,6 +71,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({ isOpen, onClose, items, 
       href={item.href}
       onClick={(event) => {
         event.preventDefault();
+        audioManager.play('click');
         onClose();
         item.onSelect();
       }}
@@ -88,7 +92,15 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({ isOpen, onClose, items, 
         {items.filter((item) => item.minor).map((item) => (
           <li key={item.key}>{link(item, 'site-menu__small')}</li>
         ))}
-        <li><a className="site-menu__small" href="#site-footer" onClick={onClose}>{t('contact')}</a></li>
+        <li><a
+            className="site-menu__small"
+            href="#site-footer"
+            onClick={(event) => {
+              event.preventDefault();
+              onClose();
+              onContact();
+            }}
+          >{t('contact')}</a></li>
         <li>
           <button
             type="button"

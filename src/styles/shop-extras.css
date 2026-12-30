@@ -167,6 +167,53 @@
   pointer-events: none;
   transform: translate(-50%, -50%);
   filter: drop-shadow(0 0 var(--space-sm) var(--color-accent));
+  will-change: transform, opacity;
+}
+
+/* What just went into the bag, dropped out from under the header bag (flyToBag.ts) */
+.added-card {
+  position: fixed;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  max-width: min(18rem, calc(100vw - 24px));
+  padding: var(--space-xs) var(--space-md) var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+  pointer-events: none;
+  transform-origin: top right;
+  animation: added-card-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.added-card img {
+  width: auto;
+  height: 3.25rem;
+}
+
+.added-card strong,
+.added-card span {
+  display: block;
+}
+
+.added-card strong { font-size: var(--font-size-md); }
+.added-card span { font-size: var(--font-size-sm); }
+
+.added-card.is-leaving {
+  opacity: 0;
+  transform: translateY(-8px);
+  animation: none;
+  transition: opacity 200ms ease-in, transform 200ms ease-in;
+}
+
+@keyframes added-card-in {
+  from { opacity: 0; transform: translateY(-12px) scale(0.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .added-card { animation: none; }
+  .added-card.is-leaving { transform: none; }
 }
 
 /* ---------- Product page extras ---------- */
@@ -247,22 +294,6 @@
 
 .reviews-empty__text {
   color: var(--color-text-muted);
-}
-
-.button-primary.is-loading .button-primary__text {
-  animation: label-pulse var(--motion-slow) var(--ease-in-out) infinite alternate;
-}
-
-/* Loading stays visible without a looping pulse. */
-@media (prefers-reduced-motion: reduce) {
-  .button-primary.is-loading .button-primary__text {
-    animation: none;
-    opacity: var(--opacity-disabled);
-  }
-}
-
-@keyframes label-pulse {
-  to { opacity: var(--opacity-dimmed); }
 }
 
 /* ---------- Checkout ---------- */
@@ -484,6 +515,28 @@ select.field__input--plain option {
 [dir='rtl'] .pdp-stage__hint {
   left: auto;
   right: var(--layout-text-inset);
+}
+
+/* Text still in English keeps its own direction, so its full stop and its numbers stay in place ("6 cans", not "cans 6") */
+[dir='rtl'] body {
+  text-align: right;
+}
+
+[dir='rtl'] :is(h1, h2, h3, p, a, button, label, legend, dt, dd, th, td, strong, blockquote, .pack-option__label, .bag-item__meta, .bag-item__mix-list) {
+  unicode-bidi: plaintext;
+}
+
+[dir='rtl'] .nutrition :is(caption, th) {
+  text-align: right;
+}
+
+[dir='rtl'] .nutrition td {
+  text-align: left;
+}
+
+/* the options are English and the arrow is drawn on the right */
+[dir='rtl'] select {
+  direction: ltr;
 }
 
 /* Urdu script has no italic: keep the display face upright and unspaced. */

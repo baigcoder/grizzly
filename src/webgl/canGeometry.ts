@@ -16,14 +16,11 @@ export { CAN };
  * within a third of a pixel of a true circle, and a can costs a fifth of the triangles (the finale row draws many).
  */
 let detail = { radial: 128, heel: 10, neck: 18, profile: 3, tab: 18 };
-let handheld = false;
 /** Phones and tablets: call before the first can is built. */
 export function setHandheldDetail() {
   if (cachedParts) return;
-  handheld = true;
   detail = { radial: 72, heel: 6, neck: 9, profile: 2, tab: 8 };
 }
-export const isHandheldDetail = () => handheld;
 const SHELL_HALF = CAN.shellHeight / 2;
 
 /** The painted neck: how far it rises above the label, and the radius it closes in to under the rim. */

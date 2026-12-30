@@ -3,6 +3,7 @@ import type { SceneManager } from '../webgl/sceneManager';
 import { SCENE_SEQUENCE } from '../webgl/sceneStates';
 import { audioManager } from '../audio/audioManager';
 import { scrollVar } from './scrollVar';
+import { followScroll, hasScrollEngine } from './scrollClock';
 
 export type HomeScene = 'hero' | 'flavor' | 'benefit' | 'argument' | 'lineup' | 'faq' | 'newsletter';
 
@@ -19,6 +20,9 @@ const SCENE_BY_SECTION: Record<string, HomeScene> = {
   newsletter: 'newsletter',
   loop: 'hero',
 };
+
+/** How far into the hero the dive's sound starts (as on the reference site: 3% of the first screen). */
+const ENTER_AT = 0.03;
 
 export interface HomeScrollState {
   /** Index into SCENE_SEQUENCE of the section centred in the viewport. */
@@ -46,6 +50,7 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
     const diveVar = scrollVar('--dive', '.hero__title');
     let ticking = false;
     let lastSection = -1;
+    let lastPosition = -1;
     // Touch screens hand the copy over early, as the reference does: the next chapter's copy comes in as soon as its
     // section starts to rise into view (a fifth of the way there), so it is in place when the can arrives. Halfway
     // read as late on a phone, with the thumb already past.
@@ -64,9 +69,7 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
       diveVar.refresh();
     };
 
-    const update = () => {
-      ticking = false;
-      const scrollY = window.scrollY;
+    const update = (scrollY: number) => {
       const last = SCENE_SEQUENCE.length - 1;
 
       // Continuous section index: k at section k's top, linear in between.
@@ -82,6 +85,9 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
         break;
       }
       const progress = position / last;
+      // the thump comes with the first of the dive, on the way down only
+      if (lastPosition >= 0 && lastPosition < ENTER_AT && position >= ENTER_AT && position < 1) audioManager.playScroll('enter');
+      lastPosition = position;
       progressVar.set(progress.toFixed(4));
       heroVar.set(Math.min(progress, 0.04).toFixed(4));
       ctaVar.set(Math.min(Math.max(progress, 0.6), 0.9).toFixed(4));
@@ -94,8 +100,8 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
       const scene = SCENE_BY_SECTION[sectionId];
       const chapter = scene === 'benefit' ? sectionIndex - 2 : -1;
       if (sectionIndex !== lastSection) {
-        // Air moves between chapters (benefit chapters have their own cue).
-        if (lastSection !== -1 && scene !== 'benefit') audioManager.play('whoosh', 0.6);
+        // A low swell into each benefit chapter, from above or below. The Zamzam chapter stays silent.
+        if (Math.abs(sectionIndex - lastSection) === 1 && lastSection !== -1 && chapter >= 0 && chapter < 3) audioManager.playScroll('benefits');
         lastSection = sectionIndex;
       }
       setState((previous) =>
@@ -106,7 +112,10 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
     const onScroll = () => {
       if (ticking) return;
       ticking = true;
-      requestAnimationFrame(update);
+      requestAnimationFrame(() => {
+        ticking = false;
+        update(window.scrollY);
+      });
     };
     const onResize = () => {
       measure();
@@ -114,18 +123,25 @@ export function useHomeScroll(enabled: boolean, sceneRef: React.MutableRefObject
     };
 
     measure();
-    update();
+    update(window.scrollY);
     const resizeObserver = new ResizeObserver(onResize);
     resizeObserver.observe(document.body);
-    window.addEventListener('scroll', onScroll, { passive: true });
+    // the smooth scroll engine reports each move as it makes it; the browser's own event covers native scrolling
+    // (reading the position again in it cost a slow phone a quarter of every frame)
+    const unfollow = followScroll(update);
+    const onNativeScroll = () => {
+      if (!hasScrollEngine()) onScroll();
+    };
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
     return () => {
       resizeObserver.disconnect();
+      unfollow();
       progressVar.clear();
       heroVar.clear();
       ctaVar.clear();
       diveVar.clear();
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', onNativeScroll);
       window.removeEventListener('resize', onResize);
     };
   }, [enabled, sceneRef]);

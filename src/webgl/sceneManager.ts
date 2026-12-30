@@ -25,6 +25,7 @@ import { CAN } from './canDimensions';
 import { MOTION_RATE, damp } from './motionVocabulary';
 import { CanPhysics } from './canPhysics';
 import { SCENE_COLOR } from './palette';
+import { runScrollStep } from '../hooks/scrollClock';
 import { isLowPowerDevice, readDeviceSignals, wantsRichCan } from './devicePower';
 import { NOTICE_LAYOUT_EVENT } from '../components/noticeLayout';
 import { swipeAxis } from '../hooks/swipeAxis';
@@ -1552,6 +1553,7 @@ export class SceneManager {
 
   public animate = (now: number) => {
     this.reqId = requestAnimationFrame(this.animate);
+    runScrollStep(now); // the page moves first, so the can is drawn where the page is and not where it was
     if (!this.isRunning || this.contextLost) return;
     // Plain pages (shop, bag, checkout, ...) cover the canvas with their own CSS backdrop (styles/pages.css): the
     // scene draws nothing there, which leaves the GPU, the battery and the main thread to the page. It picks up
@@ -1845,7 +1847,7 @@ export class SceneManager {
     this.baseFill.intensity = 0.06 + 0.2 * this.data.wave + 0.25 * this.zamzamLight;
     this.baseFill.color.setHex(SCENE_COLOR.baseFill).lerp(this.glowColor, 0.45).lerp(ZAMZAM_LIGHT, this.zamzamLight); // the flavor's light, bounced off the floor
     // Benefit chapters: a stronger front light so the active label block reads sharp and bright.
-    this.keyLight.intensity = 1.05 + (this.isLowPower ? 1.1 : 0.6) * this.data.labelDim; // a real key on the featured can in every scene
+    this.keyLight.intensity = 1.05 + 0.6 * this.data.labelDim; // a real key on the featured can in every scene
     this.fillLight.intensity = 0.18 + 0.5 * this.data.labelDim;
     // Back light picks up the flavor colour, like a coloured gel behind a product shot, in the single-can chapters.
     // In the hero ring it stays neutral: a tinted back light re-coloured the edge glow of every can at once each time

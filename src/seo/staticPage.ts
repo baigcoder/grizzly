@@ -7,7 +7,10 @@
 import { ABOUT_PAGE, BADGES, BRAND, GRIZZLY_BENEFITS, NUTRITION, STORES, isTodo } from '../data/brand';
 import { FAQ_ITEMS } from '../data/faq';
 import { PRIVACY } from '../data/privacy';
+import { proofSections } from '../data/proof';
+import { RETURNS } from '../data/returns';
 import { PRODUCTS, getProductBySlug, getProductThumbUrl } from '../data/products';
+import type { PolicyDoc } from '../data/returns';
 import { pageMeta, productFacts, type SeoRoute } from './meta';
 
 const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -63,8 +66,14 @@ function faq(): string {
 function footer(): string {
   const bits = [`${escapeHtml(BRAND.company.name)}`, escapeHtml(BRAND.origin)];
   if (!isTodo(BRAND.contactEmail)) bits.push(`<a href="mailto:${escapeHtml(BRAND.contactEmail)}">${escapeHtml(BRAND.contactEmail)}</a>`);
-  bits.push('<a href="/privacy">Privacy</a>');
+  bits.push('<a href="/returns">Returns</a>', '<a href="/privacy">Privacy</a>');
   return `<footer><p>${bits.join(' · ')}</p></footer>`;
+}
+
+function policy(doc: PolicyDoc): string {
+  return `${header()}<main id="main"><h1>${escapeHtml(doc.title)}</h1><p>${escapeHtml(doc.intro)}</p>${doc.sections
+    .map((section) => `<h2>${escapeHtml(section.heading)}</h2>${section.items.map((item) => `<p>${escapeHtml(item)}</p>`).join('')}`)
+    .join('')}<p>${escapeHtml(doc.note)}</p></main>${footer()}`;
 }
 
 function body(route: SeoRoute): string {
@@ -94,12 +103,16 @@ function body(route: SeoRoute): string {
 <h2>${escapeHtml(product.name)} facts</h2>
 <dl>${productFacts(product).map((f) => `<dt>${escapeHtml(f.label)}</dt><dd>${escapeHtml(f.value)}</dd>`).join('')}</dl>
 <h2>Nutrition (${escapeHtml(NUTRITION.serving)})</h2><table>${rows}</table>
+${product.allergens ? `<p>${escapeHtml(product.allergens)}</p>` : ''}
+<p>${escapeHtml(BRAND.warning)}</p>
 <p>Prices and ordering load with the page; add to bag needs JavaScript.</p>
 <h2>Other flavors</h2><ul>${product.relatedSlugs.map((slug) => getProductBySlug(slug)).filter(Boolean).map((p) => `<li><a href="/products/${p!.slug}">${escapeHtml(p!.name)}</a></li>`).join('')}</ul>
 </main>${footer()}`;
     }
     case 'HALAL':
-      return `${header()}<main id="main"><h1>Halal and Zamzam</h1><p>${escapeHtml(BRAND.name)} is halal certified and made with added Zamzam water.</p><p>The certifier, licence and the Zamzam sourcing details will be published here once confirmed.</p></main>${footer()}`;
+      return `${header()}<main id="main"><h1>Halal and Zamzam</h1>${proofSections()
+        .map((section) => `<h2>${escapeHtml(section.title)}</h2><p>${escapeHtml(section.text)}</p><dl>${section.rows.map((row) => `<dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value ?? 'Not published yet')}</dd>`).join('')}</dl>`)
+        .join('')}</main>${footer()}`;
     case 'LIMITED':
       return `${header()}<main id="main"><h1>Limited editions</h1><p>Small batches. Bold flavors. Gone when they're gone.</p><h2>Blackout Berry</h2><p>Drop 01, on sale now. <a href="/products/blackout-berry">Get it now</a></p><h2>Falsa Frost</h2><p>Batch 001, on sale now. <a href="/products/falsa-frost">Get it now</a></p><h2>Cold Coffee</h2><p>Café batch, on sale now. Contains milk. <a href="/products/cold-coffee">Get it now</a></p></main>${footer()}`;
     case 'ABOUT':
@@ -109,9 +122,9 @@ function body(route: SeoRoute): string {
     case 'STORES':
       return `${header()}<main id="main"><h1>Find a store</h1><p>The store list is coming soon. You can order online in the meantime.</p><p><a href="/shop">Shop the range</a></p></main>${footer()}`;
     case 'PRIVACY':
-      return `${header()}<main id="main"><h1>${escapeHtml(PRIVACY.title)}</h1><p>${escapeHtml(PRIVACY.intro)}</p>${PRIVACY.sections
-        .map((section) => `<h2>${escapeHtml(section.heading)}</h2>${section.items.map((item) => `<p>${escapeHtml(item)}</p>`).join('')}`)
-        .join('')}<p>${escapeHtml(PRIVACY.note)}</p></main>${footer()}`;
+      return policy(PRIVACY);
+    case 'RETURNS':
+      return policy(RETURNS);
     case 'CART':
       return `${header()}<main id="main"><h1>Your bag</h1><p><a href="/shop">Shop the range</a></p></main>`;
     case 'CHECKOUT':

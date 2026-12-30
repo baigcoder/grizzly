@@ -1,5 +1,6 @@
 // The project's end-to-end tests in the installed Chrome with the real graphics card (playwright.config.ts draws in
-// software, which is slow enough here to time out). Serve a build on 4173 first: npx vite preview --port 4173 --strictPort
+// software, which is slow enough here to time out). Build with ORDERS_URL=http://localhost:4173/orders-test and
+// ORDERS_KEY=test (ordering open, answered by the tests), then serve it: npx vite preview --port 4173 --strictPort
 // npx playwright test -c scripts/qa/playwright.gpu.config.mjs [spec names]
 export default {
   testDir: '../../tests/e2e',

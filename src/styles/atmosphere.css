@@ -29,6 +29,14 @@
   transition: opacity var(--motion-scene) var(--ease-out);
 }
 
+/* Nothing moves where it can't be seen: every piece used to animate on every page, and the browser worked all of them out
+   again for each frame (10 ms of it on a slow phone). */
+.atmosphere:not([data-scene='flavor']) .fruit,
+.atmosphere:not([data-scene='benefit']) .atmosphere__bubbles span,
+.atmosphere:not([data-scene='hero'], [data-scene='flavor']) .atmosphere__splash {
+  animation-play-state: paused;
+}
+
 /* Flavor intro: fruit floats around the can, out of the copy column on the left. */
 .atmosphere[data-scene='flavor'] .atmosphere__fruit {
   opacity: 1;

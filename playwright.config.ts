@@ -19,6 +19,8 @@ export default defineConfig({
   },
   webServer: {
     command: 'npm run build && npx vite preview --port 4173 --strictPort',
+    // Ordering open, against an address the tests answer themselves: no order ever leaves this computer.
+    env: { ORDERS_URL: 'http://localhost:4173/orders-test', ORDERS_KEY: 'test' },
     url: 'http://localhost:4173',
     reuseExistingServer: true,
     timeout: 180_000,
