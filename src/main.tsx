@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { LocaleProvider } from './i18n';
+import './recover';
 import '@fontsource/geist/latin-300.css';
 import '@fontsource/geist/latin-400.css';
 import '@fontsource/geist/latin-500.css';
@@ -24,6 +25,8 @@ import './styles/shop-page.css';
 // Liquid glass surface language, loaded last so it only restyles surfaces.
 import './styles/glass.css';
 import './styles/pages.css';
+
+window.grizzlyStarted = true;
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

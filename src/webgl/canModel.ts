@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAN, LID_Y, TAB_PIVOT, getCanGeometry } from './canGeometry';
 import { SCENE_COLOR } from './palette';
 import { followStudio, studioTurn } from './liveLight';
+import { MOUTH, pressEnd } from './canEnds';
 
 /**
  * Grizzly can asset and material pipeline.
@@ -69,20 +70,6 @@ function getBrushTexture(): THREE.Texture {
   tex.colorSpace = THREE.NoColorSpace;
   cachedBrushTexture = tex;
   return tex;
-}
-
-// Fine spun-metal grain for the ends: the brushed streaks again, tiled round the lid and base (u runs round the can).
-// Used as a bump, it breaks the smooth studio reflections into the micro-streaks real aluminium has. One shared texture.
-let cachedGrainTexture: THREE.Texture | null = null;
-
-function getGrainTexture(): THREE.Texture {
-  if (cachedGrainTexture) return cachedGrainTexture;
-  const grain = getBrushTexture().clone();
-  grain.repeat.set(16, 8);
-  grain.anisotropy = 4;
-  grain.needsUpdate = true;
-  cachedGrainTexture = grain;
-  return grain;
 }
 
 /**
@@ -309,18 +296,15 @@ export function createCanMaterials(
   return { bodyMat, aluminumMat };
 }
 
-/** The lid's and base's own geometry carries baked occlusion in its vertex colours; the grain roughens the reflections. */
-function applyEndDetail(metal: THREE.MeshStandardMaterial) {
-  const physical = metal as THREE.MeshPhysicalMaterial;
-  followStudio(metal, physical.isMeshPhysicalMaterial); // (a cloned material does not carry the hook over)
+/**
+ * The lid's and base's own geometry carries baked occlusion in its vertex colours, and each end its pressed or printed
+ * detail. The metal is smooth rolled sheet: turning marks drew a fan of light from the centre, like a CD.
+ */
+function applyEndDetail(metal: THREE.MeshStandardMaterial, end: 'lid' | 'base') {
+  pressEnd(metal, end); // (a cloned material does not carry the studio hook over: this sets it too)
   metal.vertexColors = true;
-  metal.bumpMap = getGrainTexture();
-  metal.bumpScale = 0.12;
-  // spun metal: highlights stretch a little across the turning marks
-  if (physical.isMeshPhysicalMaterial) {
-    physical.anisotropy = 0.25;
-    physical.anisotropyRotation = 0;
-  }
+  const physical = metal as THREE.MeshPhysicalMaterial;
+  if (physical.isMeshPhysicalMaterial) physical.anisotropy = end === 'lid' ? 0.25 : 0; // (the rim only: canEnds.ts)
 }
 
 const baseMaterials = new WeakMap<THREE.Material, THREE.Material>();
@@ -334,10 +318,9 @@ export function getBaseMaterial(aluminum: THREE.Material): THREE.Material {
     // reading as metal (the fill dims with the can's focus, see setCanFocus).
     metal.roughness = 0.4;
     metal.color.setHex(SCENE_COLOR.baseRim);
-    metal.envMapIntensity = 1.2;
-    metal.emissive.setHex(SCENE_COLOR.baseFill).multiplyScalar(0.07);
-    applyEndDetail(metal);
-    metal.bumpMap = null; // smooth satin: the dome shows one soft reflection and the stand ring one bright line
+    metal.envMapIntensity = 2;
+    metal.emissive.setHex(SCENE_COLOR.baseFill).multiplyScalar(0.11);
+    applyEndDetail(metal, 'base');
     baseMaterials.set(aluminum, base);
   }
   return base;
@@ -355,9 +338,10 @@ export function getTopMaterial(aluminum: THREE.Material): THREE.Material {
     top = aluminum.clone();
     const metal = top as THREE.MeshStandardMaterial;
     metal.color.setHex(SCENE_COLOR.lidMetal);
-    metal.roughness = 0.3;
+    metal.roughness = 0.36; // satin sheet: broad, soft light and dark
     metal.envMapIntensity = 1.15;
-    applyEndDetail(metal);
+    metal.emissive.setHex(SCENE_COLOR.baseFill).multiplyScalar(0.035); // the panel never goes fully black
+    applyEndDetail(metal, 'lid');
     topMaterials.set(aluminum, top);
   }
   return top;
@@ -516,12 +500,11 @@ export function createCanMesh(
   tabPivot.position.copy(TAB_PIVOT);
   const tab = new THREE.Mesh(geometry.tab, materials.aluminumMat);
   tab.name = 'Tab';
-  tab.position.set(0, 0, -0.02);
   tabPivot.add(tab);
 
   const opening = new THREE.Mesh(geometry.opening, new THREE.MeshBasicMaterial({ color: SCENE_COLOR.canOpening }));
   opening.name = 'Opening';
-  opening.position.set(0, LID_Y + 0.004, -0.2);
+  opening.position.set(0, LID_Y + 0.003, MOUTH.z);
   opening.visible = false;
 
   group.add(shell, top, bottom, tabPivot, opening);

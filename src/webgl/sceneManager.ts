@@ -66,8 +66,8 @@ const CAN_COUNT = FLAVORS.length * 2;
  */
 const CAN_TOTAL = CAN.shellHeight + CAN.topHeight + CAN.bottomHeight;
 const HERO_CAN_SPAN = 4.55 * (CAN_TOTAL / 4.415);
-/** Centre → base of the tilted hero can per unit of scale (2.15 at the original 0.245 base). */
-const HERO_BASE_DROP = 2.15 + (CAN.bottomHeight - 0.245);
+/** Centre → base of the tilted hero can per unit of scale (2.175 at the original 0.245 base). */
+const HERO_BASE_DROP = 2.175 + (CAN.bottomHeight - 0.245);
 const wrap = (value: number, min: number, max: number) => {
   const range = max - min;
   return ((((value - min) % range) + range) % range) + min;
@@ -1503,7 +1503,7 @@ export class SceneManager {
     this.productSpin = 0; // a hand on the can stops any spin
     this.lastActivityAt = performance.now();
     this.productViewerRotation.targetY += deltaX * 0.01;
-    this.productViewerRotation.targetX = Math.max(-0.5, Math.min(0.5, this.productViewerRotation.targetX + deltaY * 0.006));
+    this.productViewerRotation.targetX = THREE.MathUtils.clamp(this.productViewerRotation.targetX + deltaY * 0.008, -1.05, 1.1); // far enough to look at the lid, and at the code on the base
   }
 
   /**
@@ -2293,8 +2293,11 @@ export class SceneManager {
     const idleRoll = this.reducedMotion ? 0 : Math.sin(time * 0.0008 + 1.1) * 0.012;
     const factsYaw = (0.5 - (LABEL.panels.right[0] + LABEL.panels.right[1]) / 2) * Math.PI * 2 - pose.rotY;
     const leaving = isNarrow ? Math.min(1, this.productScroll) * 0.7 : 0; // phones: it turns away as it scrolls off
+    // Turning the can also tips its lid into view, most at half a turn, and level again at the front. On a phone it is the
+    // only way to see the lid (an up-and-down swipe scrolls the page).
+    const tip = (0.5 - 0.5 * Math.cos(rotation.y)) * (isNarrow ? 0.55 : 0.3);
     this.tmpEuler.set(
-      pose.rotX + rotation.x + facing * 0.05,
+      pose.rotX + THREE.MathUtils.clamp(rotation.x + tip, -1.05, 1.1) + facing * 0.05,
       pose.rotY + rotation.y + sway + idleYaw + factsYaw * facing + flavorYaw + leaving,
       pose.rotZ * (1 - 1.5 * facing) + idleRoll
     );

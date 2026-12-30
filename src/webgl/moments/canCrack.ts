@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { SceneManager } from '../sceneManager';
 import type { SceneMoment } from './types';
 import { getCanParts } from '../canModel';
+import { LID_Y } from '../canGeometry';
+import { MOUTH } from '../canEnds';
 import { audioManager } from '../../audio/audioManager';
 
 /**
@@ -61,7 +63,7 @@ export class CanCrack implements SceneMoment {
     if (parts) {
       const lift = ease(THREE.MathUtils.clamp((t - 0.35) / 0.25, 0, 1));
       const close = 1 - ease(THREE.MathUtils.clamp((t - 2.3) / 0.4, 0, 1));
-      parts.tabPivot.rotation.x = -1.15 * lift * close;
+      parts.tabPivot.rotation.x = 1.15 * lift * close; // the ring comes up, the nose goes down into the opening
       parts.opening.visible = lift > 0.8 && close > 0.05;
     }
     if (!this.cracked && t > CRACK_AT) {
@@ -70,7 +72,7 @@ export class CanCrack implements SceneMoment {
     }
     if (this.cracked && motion) {
       const after = t - CRACK_AT;
-      this.lid.set(0, 2.2, -0.2).applyMatrix4(can.matrixWorld).project(scene.camera);
+      this.lid.set(0, LID_Y, MOUTH.z).applyMatrix4(can.matrixWorld).project(scene.camera);
       scene.fx.burstPos.set(this.lid.x * 0.5 + 0.5, this.lid.y * 0.5 + 0.5);
       const puff = Math.exp(-after * 1.8);
       const roll = THREE.MathUtils.smoothstep(after, 0, 0.5) * (1 - THREE.MathUtils.smoothstep(t, 2.2, DURATION));

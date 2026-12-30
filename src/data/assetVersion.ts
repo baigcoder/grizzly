@@ -4,7 +4,7 @@
  * old cans until its copy expires. Bump this whenever the labels or the product renders are rebuilt, so every browser
  * fetches the new files once.
  */
-export const ART_VERSION = '3';
+export const ART_VERSION = '4';
 
 /** The two studios the cans reflect, ready-made for phones (scripts/build-studio.mjs). */
 export const STUDIO_FILE = '/textures/grizzly/studio.bin';

@@ -113,17 +113,31 @@ const ridge = (() => {
   return `${d} L${W} ${H} Z`;
 })();
 
-// barcode placeholder: the real EAN-13 replaces it (grizzly.json unconfirmed.barcode)
-const barcode = (() => {
-  let bars = '';
-  let x = 0;
-  for (let i = 0; i < 59; i += 1) {
-    const w = 2 + ((i * 7) % 3) * 2;
-    if (i % 2 === 0) bars += `<rect x="${x}" y="0" width="${w}" height="${i < 3 || i > 55 || (i > 27 && i < 31) ? 100 : 90}"/>`;
-    x += w;
-  }
-  return `<svg viewBox="0 0 ${x} 100" preserveAspectRatio="none">${bars}</svg>`;
-})();
+/**
+ * A true EAN-13 per flavor. Until GS1 issues the maker's numbers (grizzly.json unconfirmed.barcode) they are samples from
+ * the 200 range, which GS1 keeps for a shop's own use and never gives to a product: they scan, and match nothing on
+ * sale. For the real ones, put 12 digits per flavor in BARCODES (the check digit is worked out), and drop "SAMPLE".
+ */
+const BARCODES = {};
+const barcodeDigits = (slug) => {
+  const twelve = BARCODES[slug] ?? `200${String(Object.keys(FLAVORS).indexOf(slug) + 1).padStart(9, '0')}`;
+  const sum = [...twelve].reduce((total, digit, i) => total + Number(digit) * (i % 2 ? 3 : 1), 0);
+  return twelve + ((10 - (sum % 10)) % 10);
+};
+const barcode = (slug) => {
+  const digits = barcodeDigits(slug);
+  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+  const flip = (code) => [...code].map((bit) => (bit === '0' ? '1' : '0')).join('');
+  const code = (digit, set) => (set === 'L' ? L[digit] : set === 'R' ? flip(L[digit]) : [...flip(L[digit])].reverse().join(''));
+  const sets = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][digits[0]];
+  const left = [...digits.slice(1, 7)].map((digit, i) => code(digit, sets[i])).join('');
+  const right = [...digits.slice(7)].map((digit) => code(digit, 'R')).join('');
+  const modules = `101${left}01010${right}101`;
+  // quiet zones: 11 modules before (they hold the first digit), 7 after; the guard bars run down between the numbers
+  const bars = [...modules].map((bit, i) => (bit === '1' ? `<rect x="${11 + i}" y="0" width="1.02" height="${i < 3 || i > 91 || (i > 44 && i < 50) ? 57 : 51}"/>` : '')).join('');
+  const number = (text, x, w) => `<text x="${x}" y="61" textLength="${w}" lengthAdjust="spacing" style="font:500 10.5px Geist">${text}</text>`;
+  return `<svg viewBox="0 0 113 62" shape-rendering="crispEdges">${bars}${number(digits[0], 2, 6)}${number(digits.slice(1, 7), 15, 40)}${number(digits.slice(7), 61, 40)}</svg>`;
+};
 
 const shown = (value) => (typeof value === 'string' && value.startsWith('TODO') ? 'TBC' : value);
 
@@ -199,7 +213,7 @@ function html(slug, flavor, spec) {
   <div class="abs" style="left:${right.x}px;width:${right.w}px;top:${bands[i] + 30}px;display:flex;gap:40px">
     <div style="width:130px;height:130px;flex:none;background:var(--ink);color:var(--white);padding:26px">${BENEFIT[b.icon]}</div>
     <div>
-      <div class="display fit" data-w="770" data-max="66" style="font-size:66px;white-space:nowrap">${b.title.toUpperCase()}</div>
+      <div class="display fit" data-w="770" data-max="66" style="font-size:66px;white-space:nowrap">${(b.icon === 'zamzam' ? 'Added Zamzam water' : b.title).toUpperCase()}</div>
       <div class="label ink" style="font-size:38px;letter-spacing:.12em;margin-top:16px">${(b.icon === 'zamzam' ? 'In every can' : b.spec).toUpperCase()}</div>
       <div class="ink balance" style="font-size:44px;line-height:1.25;margin-top:12px;max-width:760px">${b.labelDetail}</div>
     </div>
@@ -212,9 +226,9 @@ function html(slug, flavor, spec) {
     </div>
   </div>
   <div class="abs" style="left:${right.x}px;width:${right.w}px;top:2500px;display:flex;gap:36px;align-items:stretch">
-    <div style="background:#fff;padding:26px 30px 18px;width:520px;color:#111">
-      <div style="height:220px">${barcode}</div>
-      <div style="font:700 34px Geist;letter-spacing:.3em;text-align:center;margin-top:12px">EAN-13 · TBC</div>
+    <div class="barcode" style="background:#fff;padding:24px 14px 14px;width:520px;color:#111">
+      <div style="height:270px">${barcode(slug)}</div>
+      <div style="font:700 26px Geist;letter-spacing:.3em;text-align:center;margin-top:8px">SAMPLE</div>
     </div>
     <div style="flex:1;display:flex;flex-direction:column;gap:26px">
       <div style="border:6px solid var(--ink);padding:22px 24px" class="label ink"><div style="font-size:34px;letter-spacing:.14em;line-height:1.35">BEST BEFORE<br>&amp; BATCH:<br>SEE BASE</div></div>

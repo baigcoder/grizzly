@@ -39,6 +39,8 @@ import { useCanKeys } from './hooks/useCanKeys';
 import { isLowPowerDevice, pickQuality, readDeviceSignals } from './webgl/devicePower';
 import { scrollVar } from './hooks/scrollVar';
 import { audioManager } from './audio/audioManager';
+import { recoverFrom } from './recover';
+import { LoadFailed } from './components/LoadFailed';
 import { dropOpening, fillOpening, hasOpening, leaveOpening } from './opening';
 import { STUDIO_FILE, versioned } from './data/assetVersion';
 
@@ -51,7 +53,13 @@ const pageLoaders: (() => Promise<unknown>)[] = [];
 function page<P extends object>(load: () => Promise<ComponentType<P>>) {
   let Loaded: ComponentType<P> | null = null;
   const fetchPage = () => load().then((component) => ({ default: (Loaded = component) }));
-  const Lazy = lazy(fetchPage) as unknown as ComponentType<P>;
+  // the page is wanted now and its file is missing: get the new version of the site, or say so
+  const Lazy = lazy(() =>
+    fetchPage().catch(async (error) => {
+      await recoverFrom(error);
+      return { default: LoadFailed as unknown as ComponentType<P> };
+    })
+  ) as unknown as ComponentType<P>;
   pageLoaders.push(fetchPage);
   return function Page(props: P) {
     // a page that started on the lazy version keeps it, so it never remounts and loses what was typed
@@ -313,6 +321,10 @@ export const App: React.FC = () => {
     warmScene(parseCurrentRoute());
     performance.mark('grizzly:scene-import-start');
     loadScene()
+      .catch(async (error) => {
+        await recoverFrom(error);
+        throw error; // still missing: the page goes on with pictures of the cans
+      })
       .then(async ({ SceneManager, prepareSceneParts }) => {
         if (cancelled) return;
         performance.mark('grizzly:scene-import-end');

@@ -20,7 +20,7 @@ export const CAROUSEL_CONFIG = {
   neighbourScale: 0.76,  // neighbours relative to the centre can (stepped down so the focused can clearly leads, as in the reference)
   heroLift: 1.4,         // focused can steps toward the camera
   yBase: 0.1,
-  pitchX: -0.2,          // focused can: bottom toward camera, underside ellipse visible
+  pitchX: -0.25,         // focused can: bottom toward camera, far enough to see the code printed inside the base
   pitchNeighbour: -0.06, // neighbours stand closer to upright
   yawHeroY: -0.35,       // logo turned toward camera
   rollZ: 0.2,            // focused can leans about 12° to the left

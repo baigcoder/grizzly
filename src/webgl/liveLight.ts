@@ -54,7 +54,7 @@ function skipDarkLamps() {
  * on these profiles (they are far longer round than across), which is what spreads a lamp into a bright ring.
  */
 const ROUND = 0.2;
-function turnedMarks(shader: { vertexShader: string; fragmentShader: string }) {
+export function turnedMarks(shader: { vertexShader: string; fragmentShader: string }) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vCanAxis;')
     .replace(
@@ -80,10 +80,9 @@ function turnedMarks(shader: { vertexShader: string; fragmentShader: string }) {
 }
 
 /** Lets a plain material follow the moving studio (the label's own shader adds the uniform itself). */
-export function followStudio(material: THREE.Material, turned = false) {
-  material.customProgramCacheKey = () => (turned ? 'gz-live-light-turned' : 'gz-live-light');
+export function followStudio(material: THREE.Material) {
+  material.customProgramCacheKey = () => 'gz-live-light';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uStudioTurn = studioTurn;
-    if (turned) turnedMarks(shader);
   };
 }

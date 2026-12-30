@@ -154,7 +154,7 @@ export class PackDisplay {
   // scratch objects (no allocation per frame)
   private readonly matrix = new THREE.Matrix4();
   private readonly tabMatrix = new THREE.Matrix4();
-  private readonly tabOffset = new THREE.Matrix4().makeTranslation(TAB_PIVOT.x, TAB_PIVOT.y, TAB_PIVOT.z - 0.02);
+  private readonly tabOffset = new THREE.Matrix4().makeTranslation(TAB_PIVOT.x, TAB_PIVOT.y, TAB_PIVOT.z);
   private readonly position = new THREE.Vector3();
   private readonly quaternion = new THREE.Quaternion();
   private readonly scale = new THREE.Vector3();
@@ -173,7 +173,7 @@ export class PackDisplay {
     const materials = createCanMaterials(this.placeholder, null, isLowPower, null, metalEnv);
     materials.bodyMat.dispose();
     // the tab keeps the plain aluminium; the lid and the base take the same end materials as every can in the scene
-    // (their own lightbox reflections, baked crease shading and spun-metal grain), not the old washed-out grey
+    // (their own lightbox reflections, baked crease shading and pressed detail), not the old washed-out grey
     this.metalMaterial = materials.aluminumMat;
     this.topMaterial = getTopMaterial(materials.aluminumMat);
     this.baseMaterial = getBaseMaterial(materials.aluminumMat);

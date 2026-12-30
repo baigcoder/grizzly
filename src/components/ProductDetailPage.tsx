@@ -180,7 +180,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug, onNa
           <DragStage onRotate={onRotate} onFling={onFling} label={`${product.name} can`}>
             <p className="pdp-stage__hint" id="drag-hint">
               <svg viewBox="0 0 24 12" aria-hidden="true"><path d="M3 6h18M7 2 3 6l4 4M17 2l4 4-4 4" /></svg>
-              <span className="pdp-stage__hint-pointer">Drag to turn</span>
+              <span className="pdp-stage__hint-pointer">Drag to turn and tilt</span>
               <span className="pdp-stage__hint-touch">Swipe to turn</span>
             </p>
           </DragStage>
@@ -524,7 +524,7 @@ const DragStage: React.FC<{
         // smoothed release speed, so one jittery last sample never decides the fling
         drag.vx = drag.vx * 0.6 + (dx / dt) * 0.4;
         onRotate(dx, event.clientY - drag.y);
-        if (!used && Math.abs(dx) > 2) setUsed(true);
+        if (!used && Math.hypot(dx, event.clientY - drag.y) > 2) setUsed(true);
         last.current = { ...drag, x: event.clientX, y: event.clientY, t: now };
       }}
       onPointerUp={end}

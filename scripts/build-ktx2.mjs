@@ -4,6 +4,7 @@
  *
  *   node scripts/build-ktx2.mjs            # all flavors
  *   node scripts/build-ktx2.mjs peach      # one flavor
+ *   node scripts/build-ktx2.mjs --albedo  # only the printed art, when metal and emboss have not changed
  *   node scripts/build-ktx2.mjs --lite     # only the phone 2k level (all flavors)
  *
  * Input  (from scripts/build-labels.mjs): public/textures/grizzly/<slug>.webp, <slug>-surface.png, <slug>-normal.png
@@ -25,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const data = JSON.parse(await readFile(resolve(root, 'src/data/grizzly.json'), 'utf8'));
 const liteOnly = process.argv.includes('--lite');
+const albedoOnly = process.argv.includes('--albedo');
 const only = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
 const dir = resolve(root, 'public/textures/grizzly');
 const out = resolve(dir, 'ktx2');
@@ -55,6 +57,7 @@ for (const flavor of data.flavors) {
   await encode(albedo, resolve(out, `${flavor.slug}-1k.ktx2`), 1024, 800, { ...base, isUASTC: false, qualityLevel: 230, compressionLevel: 4 });
   await encode(albedo, resolve(out, `${flavor.slug}-2k.ktx2`), 2048, 1600, { ...base, isUASTC: true, uastcLDRQualityLevel: 2, enableRDO: true, rdoQualityLevel: 1, needSupercompression: true });
   await encode(albedo, resolve(out, `${flavor.slug}-4k.ktx2`), 4096, 3072, { ...base, isUASTC: true, uastcLDRQualityLevel: 2, enableRDO: true, rdoQualityLevel: 1.5, needSupercompression: true });
+  if (albedoOnly) continue;
   await encode(resolve(dir, `${flavor.slug}-surface.png`), resolve(out, `${flavor.slug}-surface.ktx2`), 2048, 1600, { isUASTC: true, uastcLDRQualityLevel: 2, needSupercompression: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false });
   await encode(resolve(dir, `${flavor.slug}-normal.png`), resolve(out, `${flavor.slug}-normal.ktx2`), 2048, 1600, { isUASTC: true, uastcLDRQualityLevel: 2, needSupercompression: true, isNormalMap: true, isPerceptual: false, isSetKTX2SRGBTransferFunc: false });
 }

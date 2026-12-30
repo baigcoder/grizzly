@@ -40,6 +40,15 @@ work stands, what is still wrong, and how to check your own changes.
   measured there and made again in code at about the same length, pitch and loudness, at the same moments; no file of
   theirs is used. The constant background hum and the whoosh between other chapters are gone, as the reference has
   neither. Our own can opening and growl stay. Sound is still off until the visitor taps the speaker in the header.
+- **Can ends.** The lid has real depth, a scored opening, a rivet and a curled ring-pull; what is pressed or printed on
+  both ends is drawn in `src/webgl/canEnds.ts`. The base carries a QR code (the address on the label) and a sample date
+  and lot. Each flavor's label has a true EAN-13 from GS1's in-store range, marked SAMPLE: put the real numbers in
+  `BARCODES` in `scripts/build-flat-labels.mjs`, then run it with `--install`, `build-ktx2.mjs --albedo`, resize the three
+  limited labels, and bump `ART_VERSION`.
+- **Zamzam wording.** The can says "Added Zamzam water", the site says "Pure Zamzam water". The label script keeps the
+  can's words; the client should choose one.
+- **Updates.** If a file is missing while a new version goes live, `public/recover.js` fetches the page and its files
+  afresh and reloads (twice at most in two minutes); after that the page shows "This page didn’t load" with Try again.
 - **Shop page.** One switch (1, 6, 12, 24 cans) sets the pack for every can; prices and savings follow `commerce.packs` in
   `grizzly.json`. Add becomes a − 1 + stepper. A line counts down to free delivery, and limited cans carry a label.
   Opening a flavor still starts at its own default pack, not the one chosen in the shop.
